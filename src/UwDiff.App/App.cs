@@ -11,6 +11,27 @@ public sealed class App : Application
 {
     public static string[] StartArgs { get; set; } = Array.Empty<string>();
 
+    /// <summary>同梱の等幅の字体（Assets/Fonts/NotoSansMonoCJKjp-Regular.otf・Noto Sans Mono CJK JP 2.004・OFL 1.1）。</summary>
+    internal const string BundledMono = "avares://UwDiff/Assets/Fonts#Noto Sans Mono CJK JP";
+
+    private static readonly string[] JaNames = { "Hiragino Sans", "Yu Gothic UI", "Meiryo UI", "Noto Sans CJK JP", "Noto Sans JP" };
+
+    /// <summary>
+    /// ふつうの文字の字体。日本語を持つ字体のうち、この機械にある最初の 1 つ＋Inter（無ければ Inter）。
+    /// ある名前だけを選ぶ（<see cref="Palette.Mono"/> と同じ理由: 1 つも無い並びを渡すと Linux で落ちることがあった）。
+    /// </summary>
+    internal static Avalonia.Media.FontFamily JaFont()
+    {
+        string? pick = null;
+        try
+        {
+            var have = new HashSet<string>(Avalonia.Media.FontManager.Current.SystemFonts.Select(f => f.Name), StringComparer.OrdinalIgnoreCase);
+            pick = JaNames.FirstOrDefault(have.Contains);
+        }
+        catch (Exception) { }   // 字体を数えられない環境: Inter のまま（落とさない）
+        return new Avalonia.Media.FontFamily(pick is null ? "fonts:Inter#Inter" : $"{pick}, fonts:Inter#Inter");
+    }
+
     private NativeMenuItem? _about, _settings;
 
     public override void Initialize()
@@ -31,6 +52,10 @@ public sealed class App : Application
         Name = "UwDiff";
         RequestedThemeVariant = ThemeVariant.Default;   // OS のライト／ダークに合わせる
         Styles.Add(new FluentTheme());
+        // 既定の字体を日本語の字体に（Inter に日本語が混ざると、日本語は別の字体で補われ、数字・英字が上にずれて見える）
+        Resources["ContentControlThemeFontFamily"] = JaFont();
+        // 比較の本文・コマンドの等幅に、同梱の字体を先に使う（日本語も持つ等幅。PC に無くても同じ字で描く）
+        Palette.BundledMono ??= BundledMono;
         // 一覧の 1 行を詰める（差分は行数が多いので、一度に多く見せる）
         Styles.Add(new Style(x => x.OfType<ListBoxItem>())
         {

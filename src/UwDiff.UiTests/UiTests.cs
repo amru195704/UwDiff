@@ -378,14 +378,37 @@ public class UiTests
     }
 
     [AvaloniaFact]
-    public void 等幅フォントはこの機械にあるものを選ぶ()
+    public void 等幅フォントは同梱の字体の次にこの機械にあるものを選ぶ()
     {
-        // 並べた名前をそのまま渡さない（Linux で 1 つも無いと落ちた）。ある名前か、既定のフォント
+        // 先頭は同梱の字体（日本語も持つ等幅）。2 つ目は並べた名前のうちこの機械にある 1 つだけ（Linux で 1 つも無いと落ちた）
         var mono = Palette.Mono;
+        Assert.Equal(App.App.BundledMono, Palette.BundledMono);
+        Assert.Equal("Noto Sans Mono CJK JP", mono.FamilyNames[0]);
+        Assert.Contains("avares://UwDiff/Assets/Fonts", mono.Key?.Source?.ToString() ?? "");
         var have = Avalonia.Media.FontManager.Current.SystemFonts.Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        Assert.DoesNotContain(",", mono.Name);
-        Assert.True(have.Contains(mono.Name) || mono == Avalonia.Media.FontFamily.Default, mono.Name);
-        if (OperatingSystem.IsMacOS()) Assert.Equal("Menlo", mono.Name);
+        Assert.InRange(mono.FamilyNames.Count, 1, 2);
+        if (mono.FamilyNames.Count == 2) Assert.Contains(mono.FamilyNames[1], have);
+        if (OperatingSystem.IsMacOS()) Assert.Equal("Menlo", mono.FamilyNames[1]);
+    }
+
+    [AvaloniaFact]
+    public void 同梱の等幅の字体を読めて_日本語と数字を描ける()
+    {
+        Assert.True(Avalonia.Platform.AssetLoader.Exists(new Uri("avares://UwDiff/Assets/Fonts/NotoSansMonoCJKjp-Regular.otf")));
+        Assert.True(Avalonia.Media.FontManager.Current.TryGetGlyphTypeface(
+            new Avalonia.Media.Typeface(new Avalonia.Media.FontFamily(App.App.BundledMono)), out var g));
+        Assert.Equal("Noto Sans Mono CJK JP", g!.FamilyName);
+        Assert.NotEqual(0, g.CharacterToGlyphMap['補']);   // 日本語も同じ字体で描ける
+        Assert.NotEqual(0, g.CharacterToGlyphMap['7']);
+    }
+
+    [AvaloniaFact]
+    public void 画面の既定の字体は日本語を持つ字体を先にする()
+    {
+        // Inter に日本語が混ざると数字・英字が上にずれる。ある名前だけを並べる（無ければ Inter だけ）
+        var f = Assert.IsType<Avalonia.Media.FontFamily>(Avalonia.Application.Current!.Resources["ContentControlThemeFontFamily"]);
+        Assert.Equal("Inter", f.FamilyNames[^1]);
+        if (OperatingSystem.IsMacOS()) Assert.Equal("Hiragino Sans", f.FamilyNames[0]);
     }
 
     [AvaloniaFact]

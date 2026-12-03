@@ -201,8 +201,16 @@ public static class Palette
     /// 本文の等幅フォント。並べた名前のうち、この機械に実際にあるものを 1 つ選ぶ（どれも無ければ画面の既定のフォント）。
     /// 「Menlo, Consolas, …」のように並べて渡すと、Linux で 1 つも無いときに代わりへ切り替わらず落ちることがあった。
     /// </summary>
-    public static FontFamily Mono => s_mono ??= PickMono();
+    public static FontFamily Mono => s_mono ??= BundledMono is { Length: > 0 } b
+        ? new FontFamily(PickMonoName() is { } n ? $"{b}, {n}" : b)
+        : PickMono();
     private static FontFamily? s_mono;
+
+    /// <summary>
+    /// アプリが同梱した等幅の字体（例 avares://…/Assets/Fonts#名前）。あれば先に使い、無い字はこの機械の等幅で補う。
+    /// null なら今までどおり。<see cref="Mono"/> を初めて使う前（起動のはじめ）に入れる。
+    /// </summary>
+    public static string? BundledMono { get; set; }
 
     private static readonly string[] MonoNames =
     {
@@ -210,16 +218,18 @@ public static class Palette
         "Ubuntu Mono", "Source Code Pro", "JetBrains Mono", "Hack", "Noto Sans Mono CJK JP", "FreeMono", "Courier New",
     };
 
-    private static FontFamily PickMono()
+    private static FontFamily PickMono() => PickMonoName() is { } n ? new FontFamily(n) : FontFamily.Default;
+
+    private static string? PickMonoName()
     {
         try
         {
             var have = new HashSet<string>(FontManager.Current.SystemFonts.Select(f => f.Name), StringComparer.OrdinalIgnoreCase);
             foreach (string n in MonoNames)
-                if (have.Contains(n)) return new FontFamily(n);
+                if (have.Contains(n)) return n;
         }
         catch (Exception) { }   // フォントを数えられない環境: 既定のフォントで出す（落とさない）
-        return FontFamily.Default;
+        return null;
     }
 
     public static IBrush? OfKind(string kind) => kind switch

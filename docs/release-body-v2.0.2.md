@@ -1,8 +1,8 @@
 <!--
 パス: UwDiff/docs/release-body-v2.0.2.md（GitHub Releases の本文。下書き・開発部 GeoApl開発課・2026-12-07・指示-20261207-03 の続き・オーナー指示「他の 3 製品も修正して」）
 - 中身: 画面の無い所の -open の終了コード、画面用のライブラリが無いときの案内、Mac の「このアプリケーションで開く」。
-- 配布物はまだ作っていない。SHA256・作成日・ビルド番号は、作ったら入れる。
-- 書式は release-body-v2.0.2.md に合わせた。文の仕上げ・英語の見直しは宣伝部 UwDiff宣伝課。
+- 配布物は 2026-12-07 に作った。SHA256・作成日・ビルド番号は入れてある。
+- 書式は UwView の release-notes-v2.0.2.md に合わせた。文の仕上げ・英語の見直しは宣伝部 UwDiff宣伝課。
 -->
 *日本語 ｜ [English](#uwdiff-v202-english)*
 
@@ -17,7 +17,7 @@
 ### ✨ 足したこと
 
 - **Mac の Finder の「このアプリケーションで開く」と `open -a UwDiff 旧 新` に対応しました。** 2 つ渡すと旧・新として比べます。1 つ渡すと、旧が空なら旧へ、そうでなければ新へ入れ、両方そろったら比べます。
-- 比べる処理、`uvd` の出力は v2.0.2 と同じです。
+- 比べる処理、`uvd` の出力は v2.0.1 と同じです。
 
 ### 📥 ダウンロード
 
@@ -39,7 +39,7 @@ c688f09c9b9c71cfd66a48b9c3368f91d7c55067942035e79bf6e8324cd9aac4  UwDiff-2.0.2-w
 （2026-12-07 作成。macOS 版は署名・公証済み。ビルド番号はすべて 26.12.07.19（日本時間）です）
 ```
 
-（前の版は v2.0.0 “Fixed Star” です → [v2.0.0](https://github.com/amru195704/UwDiff/releases/tag/v2.0.0)）
+（前の版は v2.0.1 “Fixed Star” です → [v2.0.1](https://github.com/amru195704/UwDiff/releases/tag/v2.0.1)）
 
 ---
 
@@ -56,7 +56,7 @@ c688f09c9b9c71cfd66a48b9c3368f91d7c55067942035e79bf6e8324cd9aac4  UwDiff-2.0.2-w
 ### ✨ Added
 
 - **"Open With" in Finder and `open -a UwDiff old new` now work on Mac.** Two files are compared as old and new. One file goes to Old if it is empty, otherwise to New, and the comparison runs once both are set.
-- The comparison itself and the output of `uvd` are the same as in v2.0.2.
+- The comparison itself and the output of `uvd` are the same as in v2.0.1.
 
 ### 📥 Download
 
@@ -78,7 +78,7 @@ c688f09c9b9c71cfd66a48b9c3368f91d7c55067942035e79bf6e8324cd9aac4  UwDiff-2.0.2-w
 (Built 2026-12-07. The macOS builds are signed and notarized. All build numbers are 26.12.07.19, Japan time.)
 ```
 
-(The previous release is v2.0.0 "Fixed Star" → [v2.0.0](https://github.com/amru195704/UwDiff/releases/tag/v2.0.0))
+(The previous release is v2.0.1 "Fixed Star" → [v2.0.1](https://github.com/amru195704/UwDiff/releases/tag/v2.0.1))
 
 ---
 **支援について**: UwDiff は、個人での利用と社内業務での利用なら今後も無料です。続いてほしいと思っていただけたら [GitHub Sponsors](https://github.com/sponsors/amru195704) からどうぞ（任意です）。うまく比べられなかったファイルの報告や、手元の大きなファイルで測った結果も助かります → [Issues](https://github.com/amru195704/UwDiff/issues)。

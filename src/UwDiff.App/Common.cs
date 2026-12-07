@@ -240,3 +240,100 @@ public static class Palette
         _ => null,
     };
 }
+
+/// <summary>
+/// Linux で画面を起動する前の確かめ。画面を出す先（DISPLAY）が無いとき・画面用のライブラリ（libfontconfig・libX11 など）が
+/// 入っていないときに、スタックを出して落ちず、CLI を案内して終わる。
+/// 画面用のライブラリが無いサーバーでは、DISPLAY が無いことより先にライブラリの読み込みで落ちるので、DISPLAY を先に見る。
+/// </summary>
+internal static class StartCheck
+{
+    /// <summary>画面を出す先が無ければ案内を出して終了コード 1 を返す。あれば null（そのまま起動を続ける）。</summary>
+    public static int? Run(string app, string cli)
+    {
+        if (!Missing(OperatingSystem.IsLinux(), Environment.GetEnvironmentVariable("DISPLAY"))) return null;
+        Console.Error.WriteLine(NoDisplay(app, cli, Loc.Ja));
+        return 1;
+    }
+
+    /// <summary>判定の中身（試験用に、OS と DISPLAY の値を受け取る）。</summary>
+    public static bool Missing(bool linux, string? display) => linux && string.IsNullOrEmpty(display);
+
+    public static string NoDisplay(string app, string cli, bool ja) => ja
+        ? $"{app}: 画面を出す先（DISPLAY）がありません。画面の無い所では CLI の {cli} を使ってください。"
+        : $"{app}: no display (DISPLAY is not set). Use the {cli} command where there is no screen.";
+
+    public static string MissingLibraryMessage(string app, string cli, bool ja, string detail) => ja
+        ? $"{app}: 画面に要るライブラリが入っていないため、起動できません（{detail}）。画面の無い所では CLI の {cli} を使ってください。"
+        : $"{app}: cannot start the app because a library it needs for the screen is not installed ({detail}). "
+          + $"Use the {cli} command where there is no screen.";
+
+    /// <summary>画面の部品が読み込めなかった例外から、足りないライブラリの名前を含む行を取り出す（無ければ null）。</summary>
+    public static string? MissingLibrary(Exception? e)
+    {
+        for (; e is not null; e = e.InnerException)
+        {
+            if (e is not DllNotFoundException) continue;
+            foreach (string line in e.Message.Split('\n'))
+                if (line.Contains("cannot open shared object file", StringComparison.Ordinal)) return line.Trim();
+            return e.Message.Split('\n')[0].Trim();
+        }
+        return null;
+    }
+
+    /// <summary>画面を起動する。画面を出す先や画面用のライブラリが無かったときは、案内を出して 1 を返す。</summary>
+    public static int Guard(string app, string cli, Func<int> start)
+    {
+        try { return start(); }
+        catch (Exception ex) when (ex.Message.Contains("XOpenDisplay", StringComparison.Ordinal))
+        {
+            Console.Error.WriteLine(NoDisplay(app, cli, Loc.Ja));
+            return 1;
+        }
+        catch (Exception ex) when (OperatingSystem.IsLinux() && MissingLibrary(ex) is { } detail)
+        {
+            Console.Error.WriteLine(MissingLibraryMessage(app, cli, Loc.Ja, detail));
+            return 1;
+        }
+    }
+
+    /// <summary>
+    /// OS からの「このファイルを開け」の通知（Mac の「このアプリケーションで開く」・open -a・アイコンへのドラッグ）を受ける。
+    /// 起動の途中で届いた分は、まとめて 1 回で渡す（2 つ選んで開いたとき、旧・新として受け取れるように）。
+    /// </summary>
+    public static void HookFileActivation(Avalonia.Application app, Action<IReadOnlyList<string>> open)
+    {
+        if (app.TryGetFeature(typeof(Avalonia.Controls.ApplicationLifetimes.IActivatableLifetime))
+            is not Avalonia.Controls.ApplicationLifetimes.IActivatableLifetime activatable) return;
+        var pending = new List<string>();
+        activatable.Activated += (_, e) =>
+        {
+            if (e is not Avalonia.Controls.ApplicationLifetimes.FileActivatedEventArgs f) return;
+            var paths = f.Files.Select(i => Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(i)).OfType<string>().ToList();
+            if (paths.Count == 0) return;
+            bool first = pending.Count == 0;
+            pending.AddRange(paths);
+            if (!first) return;
+            // 続けて届く通知を少し待ってから渡す
+            Avalonia.Threading.DispatcherTimer.RunOnce(() =>
+            {
+                var all = pending.ToList();
+                pending.Clear();
+                open(all);
+            }, TimeSpan.FromMilliseconds(300));
+        };
+    }
+
+    /// <summary>
+    /// 渡されたファイルを旧・新の欄にどう入れるか。2 つ以上なら先頭の 2 つを旧・新に入れて比べる。
+    /// 1 つなら、旧が空なら旧へ、そうでなければ新へ入れ、両方そろったら比べる。
+    /// </summary>
+    public static (string Old, string New, bool Compare) Place(IReadOnlyList<string> files, string? oldText, string? newText)
+    {
+        string o = oldText ?? "", n = newText ?? "";
+        if (files.Count == 0) return (o, n, false);
+        if (files.Count >= 2) return (files[0], files[1], true);
+        if (string.IsNullOrWhiteSpace(o)) return (files[0], n, !string.IsNullOrWhiteSpace(n));
+        return (o, files[0], true);
+    }
+}

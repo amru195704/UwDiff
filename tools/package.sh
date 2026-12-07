@@ -79,6 +79,16 @@ pack_mac() { # $1=rid $2=arch
   <key>CFBundleVersion</key><string>$BUILD</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>Any File</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>LSItemContentTypes</key>
+      <array><string>public.data</string><string>public.folder</string></array>
+      <key>LSHandlerRank</key><string>Alternate</string>
+    </dict>
+  </array>
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST

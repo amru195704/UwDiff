@@ -90,6 +90,12 @@ public static class Program
                 Console.WriteLine(SupportLine);
                 return 0;
             }
+            // 画面の無い所（Linux で DISPLAY が無い）の -open は、比べる前に断る（画面を起動しても出せない）
+            if (a.Open && DisplayCheck.Missing())
+            {
+                Console.Error.WriteLine("uvd: " + DisplayCheck.OpenMessage);
+                return 2;
+            }
             // uvd -open だけ: 画面を開く（比べるものは画面で選ぶ）
             if (a.Open && a.Positional.Count == 0) return LaunchGui(null) ? 0 : 2;
             if (a.Positional.Count != 2) throw new ArgumentException("使い方: uvd 旧 新 [-key 列名] [-o 差分]（-h で詳しく）");

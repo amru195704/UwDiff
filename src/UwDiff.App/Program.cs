@@ -16,17 +16,9 @@ internal static class Program
     {
         App.StartArgs = args;
         Loc.Load();
-        try
-        {
-            BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
-        }
-        catch (Exception ex) when (ex.Message.Contains("XOpenDisplay", StringComparison.Ordinal))
-        {
-            // Linux で画面の表示先が無い（ssh・コンテナなど）。CLI の uvd なら使える
-            Console.Error.WriteLine("UwDiff: 画面を出す先（DISPLAY）がありません。画面の無い所では CLI の uvd を使ってください。");
-            return 1;
-        }
-        return 0;
+        // Linux で画面の表示先が無い（ssh・コンテナなど）・画面用のライブラリが無いときは、落ちずに案内を出す。CLI の uvd なら使える
+        if (StartCheck.Run("UwDiff", "uvd") is { } failed) return failed;
+        return StartCheck.Guard("UwDiff", "uvd", () => BuildAvaloniaApp().StartWithClassicDesktopLifetime(args));
     }
 
     public static AppBuilder BuildAvaloniaApp()

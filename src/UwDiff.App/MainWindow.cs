@@ -391,6 +391,18 @@ public sealed class MainWindow : Window
         _tabs.Items.Remove(t);
     }
 
+    /// <summary>
+    /// OS から渡されたファイル（Mac の「このアプリケーションで開く」・open -a・アイコンへのドラッグ）を旧・新の欄に入れ、
+    /// 両方そろったら比べる。
+    /// </summary>
+    public void OpenFromOs(IReadOnlyList<string> files)
+    {
+        var (o, n, compare) = StartCheck.Place(files, _old.Text, _new.Text);
+        _old.Text = o;
+        _new.Text = n;
+        if (compare) _ = CompareAsync(o, n);
+    }
+
     /// <summary>起動の引数: --result 置き場所（uvd -open から）、または 旧 新 [uvd のオプション]。</summary>
     private async Task StartAsync(string[] args)
     {

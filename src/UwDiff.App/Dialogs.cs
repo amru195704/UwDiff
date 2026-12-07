@@ -221,7 +221,7 @@ public sealed class CommandLineWindow : Window
                 args.AddRange(new[] { "-result", dir, "-q" });
             }
             UvdRunner.Outcome o = await UvdRunner.RunAsync(args.ToArray(), null);
-            _output.Text = (o.Output + (o.Error.Length > 0 ? "\n" + o.Error : "")).Trim() + $"\n\n（exit {o.ExitCode}）";
+            _output.Text = (o.Output + (o.Error.Length > 0 ? "\n" + o.Error : "")).Trim() + (Loc.Ja ? $"\n\n（exit {o.ExitCode}）" : $"\n\n(exit {o.ExitCode})");
             if (dir != null && o.ExitCode != 2 && File.Exists(Path.Combine(dir, "result.json"))) _main.OpenResult(dir);
         }
         finally

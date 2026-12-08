@@ -86,6 +86,43 @@ public class UiTests
     private static T Current<T>(MainWindow w) where T : Control => (T)((TabItem)w._tabs.SelectedItem!).Content!;
 
     [AvaloniaFact]
+    public async Task 起動の引数と開けの通知が重なっても比較のタブは1つ()
+    {
+        // Mac で引数 2 つを付けて直接起動すると、同じ 2 つが OS の「開け」の通知でも届く（指示-20261209-01 の A-2）
+        string o = Write("startup-dup-old.txt", "1\n2\n3\n");
+        string n = Write("startup-dup-new.txt", "1\n2x\n3\n");
+        var w = new MainWindow(new[] { o, n }) { Width = 1200, Height = 700 };
+        w.Show();
+        // 比べている途中に通知が届く場合
+        w.OpenFromOs([o, n]);
+        await WaitUntil(() => w._tabs.ItemCount >= 1, "起動の引数の比較が終わらない");
+        await Task.Delay(300);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(1, w._tabs.ItemCount);
+        Assert.Equal(o, w._old.Text);
+        Assert.Equal(n, w._new.Text);
+        // 外すのは起動の分の 1 回だけ: その後に同じ 2 つを開き直したら、もう一度比べる
+        w.OpenFromOs([o, n]);
+        await WaitUntil(() => w._tabs.ItemCount >= 2, "開き直しの比較が始まらない");
+        w.Close();
+
+        // 比べ終わった後に通知が届く場合
+        w = new MainWindow(new[] { o, n }) { Width = 1200, Height = 700 };
+        w.Show();
+        await WaitUntil(() => w._tabs.ItemCount >= 1, "起動の引数の比較が終わらない");
+        w.OpenFromOs([o, n]);
+        await Task.Delay(300);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(1, w._tabs.ItemCount);
+        // 引数に無いファイルが通知で届いたら、今までどおり欄に入れて比べる
+        string c = Write("startup-dup-third.txt", "1\n2y\n3\n");
+        w.OpenFromOs([c]);
+        Assert.Equal(c, w._new.Text);
+        await WaitUntil(() => w._tabs.ItemCount >= 2, "通知のファイルの比較が始まらない");
+        w.Close();
+    }
+
+    [AvaloniaFact]
     public async Task テキストを比べて左右に並べる()
     {
         var oldLines = Enumerable.Range(1, 2000).Select(i => $"{i:0000} 杭 P{i} 確認").ToList();

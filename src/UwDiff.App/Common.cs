@@ -336,4 +336,39 @@ internal static class StartCheck
         if (string.IsNullOrWhiteSpace(o)) return (files[0], n, !string.IsNullOrWhiteSpace(n));
         return (o, files[0], true);
     }
+
+    /// <summary>
+    /// 起動の引数で受け取ったファイルの控え。Mac では、引数で渡したファイルが OS の「開け」の通知でももう一度届く
+    /// （同じ比較のタブが 2 つできる）。通知で届いた分から、引数で受け取り済みの物を 1 回ずつ外す。
+    /// 起動のしばらく後に同じファイルを開き直したときは外さない（<paramref name="window"/> を過ぎたら控えを捨てる）。
+    /// </summary>
+    public sealed class StartupFiles(IEnumerable<string> args, DateTime startedUtc, TimeSpan? window = null)
+    {
+        private readonly List<string> _left = [.. args.Select(Full).OfType<string>()];
+        private readonly DateTime _untilUtc = startedUtc + (window ?? TimeSpan.FromSeconds(10));
+
+        /// <summary>通知で届いたファイルから、起動の引数と同じ物を外した残り。</summary>
+        public IReadOnlyList<string> Without(IReadOnlyList<string> files, DateTime nowUtc)
+        {
+            if (nowUtc > _untilUtc) _left.Clear();
+            if (_left.Count == 0) return files;
+            var rest = new List<string>();
+            foreach (string f in files)
+            {
+                int i = Full(f) is { } full ? _left.FindIndex(x => string.Equals(x, full, Comparison)) : -1;
+                if (i >= 0) _left.RemoveAt(i);
+                else rest.Add(f);
+            }
+            return rest;
+        }
+
+        private static StringComparison Comparison
+            => OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+
+        private static string? Full(string path)
+        {
+            try { return string.IsNullOrWhiteSpace(path) ? null : Path.GetFullPath(path.Trim()); }
+            catch (Exception e) when (e is ArgumentException or IOException or NotSupportedException or System.Security.SecurityException) { return null; }
+        }
+    }
 }

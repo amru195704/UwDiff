@@ -228,7 +228,7 @@ public static class Loc
         _settings = new Settings();
         try
         {
-            if (File.Exists(SettingsFile) && JsonSerializer.Deserialize<Settings>(File.ReadAllText(SettingsFile)) is { } st)
+            if (UwView.Core.SmallFile.CanRead(SettingsFile) && JsonSerializer.Deserialize<Settings>(UwView.Core.SmallFile.ReadText(SettingsFile)) is { } st)
                 _settings = st;
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
@@ -248,7 +248,7 @@ public static class Loc
         try
         {
             Directory.CreateDirectory(SettingsFolder);
-            File.WriteAllText(SettingsFile, JsonSerializer.Serialize(_settings));
+            UwView.Core.SmallFile.WriteText(SettingsFile, JsonSerializer.Serialize(_settings));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }

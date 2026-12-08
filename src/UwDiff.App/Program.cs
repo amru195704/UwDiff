@@ -29,7 +29,14 @@ internal static class Program
             .LogToTrace();
         // Linux: 既定のフォントを、同梱の Inter にする（フォントが 1 つも無い・fontconfig が既定を返さない環境でも起動できるように。
         // OS に任せると「Default font family name can't be null or empty」で落ちた）
-        if (OperatingSystem.IsLinux()) b = b.With(new FontManagerOptions { DefaultFamilyName = "fonts:Inter#Inter" });
+        // Linux: 日本語の字体が PC に無いと、メニュー・ボタン・状態表示の日本語が「≣」になる。画面の文字の字体（Inter）に無い字は、
+        // 同梱の字体で描く（本文と同じ Noto Sans Mono CJK JP。mac・Windows は OS の日本語の字体のまま。指示-20261208-02 の 2）
+        if (OperatingSystem.IsLinux())
+            b = b.With(new FontManagerOptions
+            {
+                DefaultFamilyName = "fonts:Inter#Inter",
+                FontFallbacks = [new FontFallback { FontFamily = new Avalonia.Media.FontFamily(App.BundledMono) }],
+            });
         return b;
     }
 }

@@ -66,6 +66,7 @@ pack_mac() { # $1=rid $2=arch
   cp "$pub"/manual.*.md "$res/" 2>/dev/null || true
   cp src/UwDiff.App/macos/UwDiff.icns "$res/UwDiff.icns"
   chmod +x "$macos/UwDiff" "$macos/uvd"
+  [ -f tools/mac-doctypes.plist.in ] || { echo "tools/mac-doctypes.plist.in がありません" >&2; exit 1; }
   cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -79,19 +80,11 @@ pack_mac() { # $1=rid $2=arch
   <key>CFBundleVersion</key><string>$BUILD</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
-  <key>CFBundleDocumentTypes</key>
-  <array>
-    <dict>
-      <key>CFBundleTypeName</key><string>Any File</string>
-      <key>CFBundleTypeRole</key><string>Viewer</string>
-      <key>LSItemContentTypes</key>
-      <array><string>public.data</string><string>public.folder</string></array>
-      <key>LSHandlerRank</key><string>Alternate</string>
-    </dict>
-  </array>
+$(cat tools/mac-doctypes.plist.in)
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
+  plutil -lint "$app/Contents/Info.plist" >/dev/null || { echo "Info.plist が壊れています" >&2; exit 1; }
 
   if [ -n "${MAC_SIGN_ID:-}" ]; then
     echo "  codesign ($arch)…"

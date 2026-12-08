@@ -397,6 +397,9 @@ public sealed class MainWindow : Window
     /// </summary>
     public void OpenFromOs(IReadOnlyList<string> files)
     {
+        // 起動の引数で比べた（比べている）ファイルが通知でも届いた分は外す（同じ比較のタブを 2 つ作らない）
+        if (_startupFiles is not null) files = _startupFiles.Without(files, DateTime.UtcNow);
+        if (files.Count == 0) return;
         var (o, n, compare) = StartCheck.Place(files, _old.Text, _new.Text);
         _old.Text = o;
         _new.Text = n;
@@ -404,7 +407,9 @@ public sealed class MainWindow : Window
     }
 
     /// <summary>起動の引数: --result 置き場所（uvd -open から）、または 旧 新 [uvd のオプション]。</summary>
-    private async Task StartAsync(string[] args)
+    private StartCheck.StartupFiles? _startupFiles;
+
+    internal async Task StartAsync(string[] args)
     {
         if (args.Length >= 2 && args[0] == ResultPackage.Argument)
         {
@@ -413,6 +418,7 @@ public sealed class MainWindow : Window
         }
         if (args.Length >= 2)
         {
+            _startupFiles = new StartCheck.StartupFiles(args[..2], DateTime.UtcNow);
             _old.Text = args[0];
             _new.Text = args[1];
             await CompareAsync(args[0], args[1], args[2..]);

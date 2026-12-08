@@ -29,5 +29,6 @@
   - `LinkedFile.cs`
   - `NativeCompression.cs`
   - `OfficeDocumentFile.cs`
+  - `SmallFile.cs`
   - `TextProbe.cs`
   - `ThreadBudget.cs`

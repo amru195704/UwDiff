@@ -44,7 +44,7 @@ Previous / next change: buttons or F7 / Shift+F7. Even 10 GB files stay responsi
 UwDiff writes a new file = the old file with only the selected changes applied (the original files are not modified; the old file's
 encoding, delimiter, line endings, quoting and row order are kept). Excel sheets and order-independent results can be listed but not applied.
 
-**Folder results**: only-in-old (red), only-in-new (green), different (yellow), same. Double-click a "different" row to compare that pair in a new tab.
+**Folder results**: only-in-old (red), only-in-new (green), different (yellow), same. Double-click a "different" row to compare that pair in a new tab. An entry present on both sides whose contents cannot be read (a named pipe, a device, a file you have no permission to open) is listed as "比べられない" (not comparable) without comparing its contents; the CLI adds the count to the summary and exits with 1.
 
 ## 3. CLI (uvd)
 

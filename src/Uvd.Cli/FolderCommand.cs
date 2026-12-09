@@ -10,6 +10,7 @@ namespace Uvd.Cli;
 
 /// <summary>
 /// フォルダどうしの比較。-o で一覧（区分,パス,旧の大きさ,新の大きさ,旧の更新日時,新の更新日時・UTF-8）を書く。
+/// 区分は 旧だけ・新だけ・違う・同じ と、比べられない（両方にあるが、通常のファイルでない・開けない・読めない物。あるときだけ要約にも出し、終了コードは 1）。
 /// -detail で中身が違うファイルの差分を 1 本ずつ書く（テキストは .diff、-key があり表なら .csv）。
 /// </summary>
 internal static class FolderCommand
@@ -66,7 +67,11 @@ internal static class FolderCommand
             file.Commit();
         }
 
-        Console.WriteLine($"ファイル: 旧だけ {r.OnlyOld:N0}／新だけ {r.OnlyNew:N0}／違う {r.Different:N0}／同じ {r.Same:N0}");
+        Console.WriteLine($"ファイル: 旧だけ {r.OnlyOld:N0}／新だけ {r.OnlyNew:N0}／違う {r.Different:N0}／同じ {r.Same:N0}"
+            + (r.NotComparable > 0 ? $"／比べられない {r.NotComparable:N0}" : ""));
+        if (r.NotComparable > 0 && !a.Quiet)
+            Console.Error.WriteLine($"  中身を読めない物（名前付きパイプ・デバイス・権限の無いファイルなど）が {r.NotComparable:N0} 件あり、中身を比べていません"
+                + (a.OutPath != null ? "（一覧の「比べられない」）" : "（-o の一覧の「比べられない」で分かります）"));
         Console.WriteLine($"時間: {r.Total.TotalSeconds:F2} 秒（中身を読んで比べた量 {Mb(r.BytesCompared)}）");
 
         long detailed = 0, detailFailed = 0;
@@ -101,8 +106,8 @@ internal static class FolderCommand
         if (a.JsonPath != null)
             OutputGuard.WriteAllText(a.JsonPath, "{" +
                 $"\"old\":{J(a.Positional[0])},\"new\":{J(a.Positional[1])},\"mode\":\"folder\",\"onlyOld\":{r.OnlyOld},\"onlyNew\":{r.OnlyNew}," +
-                $"\"different\":{r.Different},\"same\":{r.Same},\"bytesCompared\":{r.BytesCompared},\"detailed\":{detailed},\"detailFailed\":{detailFailed}," +
+                $"\"different\":{r.Different},\"same\":{r.Same}," + (r.NotComparable > 0 ? $"\"notComparable\":{r.NotComparable}," : "") + $"\"bytesCompared\":{r.BytesCompared},\"detailed\":{detailed},\"detailFailed\":{detailFailed}," +
                 $"\"totalSec\":{F(r.Total.TotalSeconds)}" + "}\n");
-        return r.OnlyOld + r.OnlyNew + r.Different > 0 ? 1 : 0;
+        return r.OnlyOld + r.OnlyNew + r.Different + r.NotComparable > 0 ? 1 : 0;
     }
 }

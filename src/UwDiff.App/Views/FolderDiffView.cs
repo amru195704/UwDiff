@@ -116,7 +116,10 @@ public sealed class FolderDiffView : DockPanel, IResultView
         _visible = v.ToArray();
         _list.ItemsSource = new VirtualList<FolderRow>(_visible.Length, j => new FolderRow { Cells = _index.Row(_visible[j]) });
         int same = _index.Kinds.Count(x => x == "同じ"), diff = _index.Kinds.Count(x => x == "違う"), oo = _index.Kinds.Count(x => x == "旧だけ"), on = _index.Kinds.Count(x => x == "新だけ");
-        _summary.Text = Loc.F("FolderSummary", oo, on, diff, same);
+        // 通常のファイルでない物（名前付きパイプなど）は「比べられない」。あるときだけ数を足す（「違いだけ」「すべて」に出る）
+        int nc = _index.Kinds.Count(x => x == "比べられない");
+        string summary = Loc.F("FolderSummary", oo, on, diff, same);
+        _summary.Text = nc > 0 ? Loc.F("FolderSummaryNotComparable", summary, nc) : summary;
     }
 
     private sealed class FolderRowView : Grid

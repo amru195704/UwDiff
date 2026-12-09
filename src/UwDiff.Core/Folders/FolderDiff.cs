@@ -13,6 +13,8 @@ public enum FolderEntryKind
     Same,
     /// <summary>中身が違う。</summary>
     Different,
+    /// <summary>旧・新の両方にあるが、中身を比べられない（どちらかが名前付きパイプ・デバイス・ソケットなど通常のファイルでない、または開けない・読めない）。</summary>
+    NotComparable,
 }
 
 /// <summary>フォルダの比較の 1 件（旧・新のフォルダからの相対パス。区切りは /）。</summary>
@@ -23,6 +25,7 @@ public sealed record FolderEntry(string RelPath, FolderEntryKind Kind, long OldS
         FolderEntryKind.OnlyOld => "旧だけ",
         FolderEntryKind.OnlyNew => "新だけ",
         FolderEntryKind.Same => "同じ",
+        FolderEntryKind.NotComparable => "比べられない",
         _ => "違う",
     };
 }
@@ -46,6 +49,8 @@ public sealed class FolderDiffResult
 {
     public List<FolderEntry> Entries { get; } = new();
     public long OnlyOld, OnlyNew, Same, Different;
+    /// <summary>旧・新の両方にあるが、中身を比べられなかった数（通常のファイルでない・開けない・読めない）。</summary>
+    public long NotComparable;
     /// <summary>中身を読んで比べたバイト数（旧・新の合計）。</summary>
     public long BytesCompared;
     public TimeSpan Total;
@@ -55,6 +60,9 @@ public sealed class FolderDiffResult
 /// 2 つのフォルダを、下の階層まで、ファイル名（相対パス）で対応付けて比べる。
 /// 大きさが違えば「違う」。同じ大きさなら中身をバイト単位で先頭から比べ（違いが見つかった所でやめる）、ファイルごとに並列で行う。
 /// 名前の大文字・小文字は、Windows と macOS では区別しない（ファイルシステムの既定に合わせる）。
+/// 通常のファイルでない物（名前付きパイプ・デバイス。リンクは先を見る）は開かず、「比べられない」として返す
+/// （開くと、名前付きパイプは書き手を待って返らず、/dev/zero は終わりが無い。2026-12-09 検査 -04 の 8-2）。
+/// 開けない・読めない物（ソケット・権限の無いファイルなど）も、比較全体を止めずに「比べられない」として返す。
 /// </summary>
 public static class FolderDiff
 {
@@ -86,16 +94,31 @@ public static class FolderDiff
         Parallel.ForEach(order, new ParallelOptions { MaxDegreeOfParallelism = workers }, () => (new byte[1 << 20], new byte[1 << 20]), (i, _, buf) =>
         {
             var (rel, a, b) = both[i];
-            bool same = a.Length == b.Length && SameBytes(a.FullName, b.FullName, buf.Item1, buf.Item2, n =>
+            if (UwView.Core.SmallFile.IsSpecialFile(a.FullName) || UwView.Core.SmallFile.IsSpecialFile(b.FullName))
             {
-                long d = Interlocked.Add(ref done, n);
-                long now = Environment.TickCount64;
-                if (o.Progress != null && now - Interlocked.Read(ref lastShown) > 500)
+                results[i] = new FolderEntry(rel, FolderEntryKind.NotComparable, 0, 0, a.LastWriteTime, b.LastWriteTime);
+                return buf;
+            }
+            bool same;
+            try
+            {
+                same = a.Length == b.Length && SameBytes(a.FullName, b.FullName, buf.Item1, buf.Item2, n =>
                 {
-                    Interlocked.Exchange(ref lastShown, now);
-                    o.Progress(d, total);
-                }
-            });
+                    long d = Interlocked.Add(ref done, n);
+                    long now = Environment.TickCount64;
+                    if (o.Progress != null && now - Interlocked.Read(ref lastShown) > 500)
+                    {
+                        Interlocked.Exchange(ref lastShown, now);
+                        o.Progress(d, total);
+                    }
+                });
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // 開けない・読めない（ソケット・権限なし・比べている間に消えた）: この 1 件だけ「比べられない」にして、ほかは続ける
+                results[i] = new FolderEntry(rel, FolderEntryKind.NotComparable, 0, 0, a.LastWriteTime, b.LastWriteTime);
+                return buf;
+            }
             results[i] = new FolderEntry(rel, same ? FolderEntryKind.Same : FolderEntryKind.Different, a.Length, b.Length, a.LastWriteTime, b.LastWriteTime);
             return buf;
         }, _ => { });
@@ -109,6 +132,7 @@ public static class FolderDiff
                 case FolderEntryKind.OnlyOld: res.OnlyOld++; break;
                 case FolderEntryKind.OnlyNew: res.OnlyNew++; break;
                 case FolderEntryKind.Same: res.Same++; break;
+                case FolderEntryKind.NotComparable: res.NotComparable++; break;
                 default: res.Different++; break;
             }
         }

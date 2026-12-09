@@ -115,6 +115,7 @@ public static class Loc
         ["OldTime"] = ("旧の更新日時", "Old modified"),
         ["NewTime"] = ("新の更新日時", "New modified"),
         ["FolderHint"] = ("（「違う」の行をダブルクリックで差分を開く）", "(double-click a \"Different\" row to open its diff)"),
+        ["FolderSummaryNotComparable"] = ("{0}・比べられない {1:N0}", "{0}, {1:N0} not comparable"),
         ["FolderSummary"] = ("旧だけ {0:N0}・新だけ {1:N0}・違う {2:N0}・同じ {3:N0}", "{0:N0} only old, {1:N0} only new, {2:N0} different, {3:N0} same"),
         ["TipFolderKind"] = ("区分で絞り込む（既定は違いだけ）", "Filter by kind (default: differences only)"),
         // 状態・知らせ
@@ -192,6 +193,7 @@ public static class Loc
         "新だけ" => "Only new",
         "違う" => "Different",
         "同じ" => "Same",
+        "比べられない" => "Not comparable",
         _ => kind,
     };
 

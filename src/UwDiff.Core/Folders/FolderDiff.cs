@@ -94,7 +94,7 @@ public static class FolderDiff
         Parallel.ForEach(order, new ParallelOptions { MaxDegreeOfParallelism = workers }, () => (new byte[1 << 20], new byte[1 << 20]), (i, _, buf) =>
         {
             var (rel, a, b) = both[i];
-            if (UwView.Core.SmallFile.IsSpecialFile(a.FullName) || UwView.Core.SmallFile.IsSpecialFile(b.FullName))
+            if (IsSpecial(a) || IsSpecial(b))
             {
                 results[i] = new FolderEntry(rel, FolderEntryKind.NotComparable, 0, 0, a.LastWriteTime, b.LastWriteTime);
                 return buf;
@@ -168,6 +168,22 @@ public static class FolderDiff
             }
         }
         return map;
+    }
+
+    /// <summary>
+    /// 通常のファイルでない物（名前付きパイプ・デバイス・ソケット。リンクは先を見る）か。
+    /// 列挙で分かった大きさが 0 より大きく、リンクでもない物は通常のファイルとして開かない（1 組ごとに余分に開くと、
+    /// 2 万ファイルで約 1.5 倍遅くなった。検査 -16 A-2）。パイプ・デバイス・ソケットは Mac・Linux とも大きさが 0 に見える
+    /// （Mac のパイプは中にデータが溜まっていても 0）ので、大きさ 0・リンク・大きさが取れない物だけを開いて確かめる。
+    /// </summary>
+    private static bool IsSpecial(FileInfo f)
+    {
+        try
+        {
+            if ((f.Attributes & FileAttributes.ReparsePoint) == 0 && f.Length > 0) return false;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return UwView.Core.SmallFile.IsSpecialFile(f.FullName);
     }
 
     /// <summary>2 本の中身がバイト単位で同じか（違いが見つかった所でやめる）。</summary>

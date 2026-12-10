@@ -84,7 +84,7 @@ public sealed class FolderDiffView : DockPanel, IResultView
     /// <summary>列（区分・パス・大きさ 2・更新日時 2）と、その中の文字を入れる。</summary>
     internal static Grid Fill(Grid g)
     {
-        g.ColumnDefinitions = new ColumnDefinitions("60,*,100,100,140,140");
+        g.ColumnDefinitions = new ColumnDefinitions($"{KindWidth.ToString(System.Globalization.CultureInfo.InvariantCulture)},*,100,100,140,140");
         g.Height = 22;
         for (int i = 0; i < 6; i++)
         {
@@ -94,6 +94,30 @@ public sealed class FolderDiffView : DockPanel, IResultView
             g.Children.Add(t);
         }
         return g;
+    }
+
+    /// <summary>
+    /// 区分の列の幅。日本語・英語の区分と見出しのうち一番長い物が切れない幅（前は 60 固定で「比べられない」「Not comparable」
+    /// 「Only new」が切れていた。検査 -16 A-3）。行ごとに別の Grid なので Auto では揃わない。言語を切り替えても変わらないよう両方の言葉で測る。
+    /// </summary>
+    private static double KindWidth => s_kindWidth ??= MeasureKindWidth();
+    private static double? s_kindWidth;
+
+    private static double MeasureKindWidth()
+    {
+        string[] texts = { "区分", "Kind", "違う", "旧だけ", "新だけ", "同じ", "比べられない", "Different", "Only old", "Only new", "Same", "Not comparable" };
+        double w = 60;
+        try
+        {
+            foreach (string s in texts)
+            {
+                var t = new TextBlock { Text = s };
+                t.Measure(Size.Infinity);
+                w = Math.Max(w, t.DesiredSize.Width + 8 + 6);   // 左右の余白 4＋4 と、字体の違いのゆとり
+            }
+        }
+        catch (Exception) { w = 120; }   // 測れない環境: 英語の一番長い区分が入る幅
+        return Math.Ceiling(w);
     }
 
     private async Task LoadAsync()

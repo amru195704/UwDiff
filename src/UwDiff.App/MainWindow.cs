@@ -127,9 +127,12 @@ public sealed class MainWindow : Window
         Texts();
         UpdateFolderMode();
         Loc.Changed += Texts;
+        // 設定を保存できなかったら状態の行で知らせ（検査 -04 §10-1）、保存し直して書けたら消す（検査 -20 B-2）
+        Loc.SaveStateChanged += OnSettingsSaveStateChanged;
         Closed += (_, _) =>
         {
             Loc.Changed -= Texts;
+            Loc.SaveStateChanged -= OnSettingsSaveStateChanged;
             foreach (TabItem t in _tabs.Items.OfType<TabItem>().ToList()) (t.Content as IResultView)?.Release();
             try { Directory.Delete(TempDir, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         };
@@ -243,6 +246,7 @@ public sealed class MainWindow : Window
     /// <summary>文言（と、文言を持つメニュー）を、いまの言語で入れ直す。</summary>
     private void Texts()
     {
+        if (_statusIsSaveFailure) ShowSettingsSaveState();   // 言語を替えたら、失敗の知らせも今の言語で（前の言語の文を残さない）
         Title = $"UwDiff {Uvd.Cli.Program.Version} (build {Uvd.Cli.Program.BuildNumber})";
         foreach (var (label, file, folder, isOld) in _pathRows)
         {
@@ -425,8 +429,26 @@ public sealed class MainWindow : Window
         }
     }
 
+    /// <summary>今の状態の行が設定の保存の失敗の知らせか（保存できたら消す・言語を替えたら今の言語で出し直すため）。</summary>
+    private bool _statusIsSaveFailure;
+
+    private void OnSettingsSaveStateChanged() => Dispatcher.UIThread.Post(ShowSettingsSaveState);
+
+    /// <summary>設定の保存の状態に合わせて、状態の行に失敗を出すか消す（UI スレッドで呼ぶ。試験からも呼ぶ）。</summary>
+    internal void ShowSettingsSaveState()
+    {
+        if (Loc.LastSaveError is not null)
+        {
+            Status(Loc.SaveFailedText, true);
+            _statusIsSaveFailure = true;
+        }
+        else if (_statusIsSaveFailure)
+            Status("");
+    }
+
     private void Status(string text, bool error = false)
     {
+        _statusIsSaveFailure = false;
         _status.Text = text;
         _status.Foreground = error ? Brushes.IndianRed : null;
     }

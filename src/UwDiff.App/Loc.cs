@@ -109,6 +109,8 @@ public static class Loc
         ["OnlyOld"] = ("旧だけ", "Only old"),
         ["OnlyNew"] = ("新だけ", "Only new"),
         ["Same"] = ("同じ", "Same"),
+        ["SettingsSaveFailed"] = ("設定を保存できませんでした（{0}：{1}）。変えた設定はこの起動の間だけ効きます。設定ファイルとフォルダを読み書きできるかを確かめてください。",
+                                  "Could not save the settings ({0}): {1}. Your changes apply only until you quit. Check that the settings file and its folder can be read and written."),
         ["Path"] = ("パス", "Path"),
         ["OldSize"] = ("旧の大きさ", "Old size"),
         ["NewSize"] = ("新の大きさ", "New size"),
@@ -227,6 +229,7 @@ public static class Loc
     /// <summary>起動時に一度: 覚えた言語、無ければ OS の言語。</summary>
     public static void Load()
     {
+        UwView.Core.SmallFile.Japanese = () => Ja;   // 部品の誤りの文も画面の言語に合わせる（検査 -04 §10-6）
         _settings = new Settings();
         try
         {
@@ -244,15 +247,34 @@ public static class Loc
         SaveSettings();
     }
 
-    /// <summary>設定ファイルを書く（言語と支援の案内の記録）。書けなくても止めない。</summary>
+    /// <summary>最後の保存で書けなかった理由（書けたら null）。変えた値はこの起動の間は残る（検査 -04 §10-1・指示-20261209-19）。</summary>
+    public static string? LastSaveError { get; private set; }
+
+    /// <summary>
+    /// 保存に失敗するたびと、失敗の後で保存できたときに呼ぶ（画面は <see cref="LastSaveError"/> を見て、状態の行に出すか消す。
+    /// 前は黙って失敗し、次の起動で元に戻っていた。検査 -20 B-2: 保存し直しても知らせが残った）。
+    /// </summary>
+    public static event Action? SaveStateChanged;
+
+    /// <summary>保存の失敗の知らせの文（どこに・なぜ）。</summary>
+    public static string SaveFailedText => F("SettingsSaveFailed", SettingsFile, LastSaveError ?? "");
+
+    /// <summary>設定ファイルを書く（言語と支援の案内の記録）。書けなくても止めない（失敗は <see cref="SaveStateChanged"/> で知らせる）。</summary>
     public static void SaveSettings()
     {
         try
         {
             Directory.CreateDirectory(SettingsFolder);
             UwView.Core.SmallFile.WriteText(SettingsFile, JsonSerializer.Serialize(_settings));
+            if (LastSaveError is null) return;
+            LastSaveError = null;
+            SaveStateChanged?.Invoke();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LastSaveError = UwView.Core.SmallFile.Reason(ex);
+            SaveStateChanged?.Invoke();
+        }
     }
 
     /// <summary>

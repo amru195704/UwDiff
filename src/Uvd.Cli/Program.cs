@@ -67,7 +67,25 @@ public static class Program
     /// </summary>
     internal const string SupportLine = "UwDiff は個人・社内業務での利用なら今後も無料です。支援（任意）: https://github.com/sponsors/amru195704";
 
-    private static int Main(string[] args) => Run(args);
+    private static int Main(string[] args)
+    {
+        Utf8Console();
+        return Run(args);
+    }
+
+    /// <summary>
+    /// Windows では、標準出力・標準エラーを UTF-8（BOM なし）で出す。何もしないと日本語の Windows では、
+    /// リダイレクト（&gt; out.txt・| で別のプログラムへ）した先に Shift_JIS（CP932）で出て、UTF-8 で読む側で化ける
+    /// （2026-12-10 Windows 11 での確かめ）。uvf と同じ。
+    /// 端末に直接出すときも、コンソールの文字コードを UTF-8 にするので化けない。Windows 以外は前から UTF-8 なので変えない。
+    /// 差分を標準出力へ書くとき（-o -）は、前からファイルと同じ書き方でバイトを書くので、ここには関係しない。
+    /// </summary>
+    private static void Utf8Console()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        try { Console.OutputEncoding = new System.Text.UTF8Encoding(false); }
+        catch (IOException) { }   // コンソールの文字コードを変えられない: 今までどおり
+    }
 
     /// <summary>
     /// uvd を実行する（画面からも同じプロセスの中で呼ぶ）。-result があれば結果を画面用の置き場所に書き、-open なら画面を起動する。

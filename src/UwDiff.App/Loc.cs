@@ -111,6 +111,8 @@ public static class Loc
         ["Same"] = ("同じ", "Same"),
         ["SettingsSaveFailed"] = ("設定を保存できませんでした（{0}：{1}）。変えた設定はこの起動の間だけ効きます。設定ファイルとフォルダを読み書きできるかを確かめてください。",
                                   "Could not save the settings ({0}): {1}. Your changes apply only until you quit. Check that the settings file and its folder can be read and written."),
+        ["SettingsCorruptKept"] = ("設定ファイルが壊れていて読めなかったので、既定の設定で始めました（{0}）。元のファイルは {1} に残しました。",
+                                   "The settings file could not be read because it was damaged, so default settings were used ({0}). The original file was kept as {1}."),
         ["Path"] = ("パス", "Path"),
         ["OldSize"] = ("旧の大きさ", "Old size"),
         ["NewSize"] = ("新の大きさ", "New size"),
@@ -231,12 +233,21 @@ public static class Loc
     {
         UwView.Core.SmallFile.Japanese = () => Ja;   // 部品の誤りの文も画面の言語に合わせる（検査 -04 §10-6）
         _settings = new Settings();
+        PendingCorruptNotice = null;
+        bool loaded = false;
         try
         {
             if (UwView.Core.SmallFile.CanRead(SettingsFile) && JsonSerializer.Deserialize<Settings>(UwView.Core.SmallFile.ReadText(SettingsFile)) is { } st)
+            {
                 _settings = st;
+                loaded = true;
+            }
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException) { }
+        // 読めるのに中身を読めなかった（壊れた JSON・null・形が違う）設定は、次の保存の前に .corrupt-<日時> へ写して残す。
+        // 前は既定で動き、次の保存で既定が元のファイルを上書きして、言語と支援の案内の記録が黙って消えた（外部からの指摘）。
+        if (loaded) UwView.Core.SmallFile.ClearUnloadable(SettingsFile);
+        else if (UwView.Core.SmallFile.CanRead(SettingsFile)) UwView.Core.SmallFile.MarkUnloadable(SettingsFile);
         _settings.SupportBanner ??= new();
         Ja = _settings.Language is { } l ? l == "ja" : OsIsJapanese();
     }
@@ -256,6 +267,19 @@ public static class Loc
     /// </summary>
     public static event Action? SaveStateChanged;
 
+    /// <summary>
+    /// 壊れていた設定ファイルを写して残した先（まだ画面で知らせていなければ）。画面は <see cref="TakeCorruptNotice"/> で 1 回だけ受け取る。
+    /// </summary>
+    public static string? PendingCorruptNotice { get; private set; }
+
+    /// <summary>壊れた設定を残した知らせの文を 1 回だけ返す（無ければ null）。</summary>
+    public static string? TakeCorruptNotice()
+    {
+        if (PendingCorruptNotice is not { } kept) return null;
+        PendingCorruptNotice = null;
+        return F("SettingsCorruptKept", SettingsFile, kept);
+    }
+
     /// <summary>保存の失敗の知らせの文（どこに・なぜ）。</summary>
     public static string SaveFailedText => F("SettingsSaveFailed", SettingsFile, LastSaveError ?? "");
 
@@ -265,7 +289,12 @@ public static class Loc
         try
         {
             Directory.CreateDirectory(SettingsFolder);
-            UwView.Core.SmallFile.WriteText(SettingsFile, JsonSerializer.Serialize(_settings));
+            // 書き切ってから置き換える。壊れた設定は書く前に <名前>.corrupt-<日時> へ元のバイトのまま写す。読めない物には書かない。
+            if (UwView.Core.SmallFile.WriteJson(SettingsFile, JsonSerializer.Serialize(_settings)) is { } kept)
+            {
+                PendingCorruptNotice = kept;
+                SaveStateChanged?.Invoke();
+            }
             if (LastSaveError is null) return;
             LastSaveError = null;
             SaveStateChanged?.Invoke();

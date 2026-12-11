@@ -442,6 +442,12 @@ public sealed class MainWindow : Window
             Status(Loc.SaveFailedText, true);
             _statusIsSaveFailure = true;
         }
+        else if (Loc.TakeCorruptNotice() is { } kept)
+        {
+            // 壊れていた設定ファイルを .corrupt-<日時> に残して書き直した（1 回だけ知らせる）
+            Status(kept);
+            _statusIsSaveFailure = false;
+        }
         else if (_statusIsSaveFailure)
             Status("");
     }

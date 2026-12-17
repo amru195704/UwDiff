@@ -2,6 +2,19 @@
 
 [日本語](README.md)
 
+> **Notice: some features will be removed from UwView and UwDiff in the next major version (3.0)** (December 17, 2026)
+>
+> | Feature being removed | Where to find it |
+> |---|---|
+> | Opening, searching and comparing compressed files (gz, bz2, xz, lzma, zst, lz4, br) | [UwVGrep](https://tech-en.y42u.net/uwvgrep/), [UwVCmp](https://tech-en.y42u.net/uwvcmp/) |
+> | Opening, searching and comparing text in PDF, Word and Excel files | [UwVGrep](https://tech-en.y42u.net/uwvgrep/), [UwVCmp](https://tech-en.y42u.net/uwvcmp/) |
+> | Applying differences in UwDiff (`uvd apply`, and applying accepted changes in the app) | [UwVCmp](https://tech-en.y42u.net/uwvcmp/) |
+>
+> - **When**: the release date of 3.0 is not set. Once it is, we will announce it here at least 30 days in advance.
+> - **Why**: each format relies on third-party components and has to be checked on three operating systems. That has become a lot of work, so we are bringing it together in UwVGrep and UwVCmp. From 3.0, these features will require a license there (a 7-day trial is available). Those sales fund development, including UwView and UwDiff.
+> - **What stays**: opening, searching and comparing large text files, multi-file search, folder comparison and key-based CSV/TSV comparison remain available at no charge.
+> - **Current version (2.x)**: the releases stay on GitHub and keep all their current features. Future fixes will go into 3.0 and later.
+
 **A free tool that compares many and huge files fast — in any format, any character encoding, on any OS.** Ships with a GUI (UwDiff) and a CLI (`uvd`).
 
 > Logs, CSV, Excel or PDF. Shift-JIS or UTF-16. One 10 GB file or a folder of 10,000 files.

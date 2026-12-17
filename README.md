@@ -2,6 +2,19 @@
 
 [English](README.en.md)
 
+> **【お知らせ】次の大きな版（3.0）で、UwView・UwDiff から一部の機能を外します**（2026 年 12 月 17 日）
+>
+> | 外す機能 | これから使えるアプリ |
+> |---|---|
+> | 圧縮ファイル（gz・bz2・xz・lzma・zst・lz4・br）を開く・探す・比べる | [UwVGrep](https://tech.y42u.net/uwvgrep/)・[UwVCmp](https://tech.y42u.net/uwvcmp/) |
+> | PDF・Word・Excel の文字を開く・探す・比べる | [UwVGrep](https://tech.y42u.net/uwvgrep/)・[UwVCmp](https://tech.y42u.net/uwvcmp/) |
+> | UwDiff の差分の反映（`uvd apply` と、画面の［採った変更を反映…］） | [UwVCmp](https://tech.y42u.net/uwvcmp/) |
+>
+> - **時期**: 3.0 の公開日は未定です。決まったら、30 日以上前にここでお知らせします。
+> - **理由**: 形式ごとに外部の部品を使い、3 つの OS で動作を確かめる手間が大きくなったため、UwVGrep・UwVCmp にまとめます。3.0 からは、この 2 つでこれらの機能を使うのに追加機能キーが必要です（7 日間の試用があります）。その売上が、UwView・UwDiff を含めた開発を支えています。
+> - **変わらないこと**: 大きなテキストを開く・探す・比べる、複数ファイルの検索、フォルダの比較、CSV・TSV のキー照合は、これまでどおり課金なしで使えます。
+> - **今の版（2.x）**: GitHub のリリースに残し、今の機能のまま使い続けられます。今後の修正は 3.0 以降に入れます。
+
 **どんな形式・文字コード・OS でも、多数・巨大ファイルを高速に比べる無料の道具。** 画面（UwDiff）と CLI（`uvd`）を同梱。
 
 > ログでも CSV でも Excel でも PDF でも。Shift-JIS でも UTF-16 でも。1 本 10GB でも、1 万本のフォルダでも。

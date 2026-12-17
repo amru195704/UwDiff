@@ -269,4 +269,5 @@ tools/run_tests.sh                              # tests
 
 [UwDiff License](LICENSE) (PolyForm Internal Use 1.0.0 plus a permission to redistribute the official binaries as packages).
 Bundled components: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Questions: [Issues](https://github.com/amru195704/UwDiff/issues).
+Features of UwDiff may be added, changed or removed without prior notice.
 **Results measured on your own huge files are welcome — especially when UwDiff lost.**

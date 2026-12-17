@@ -293,4 +293,5 @@ tools/run_tests.sh 1GB 10GB        # 大きいもの（試験データを作る�
 
 [UwDiff License](LICENSE)（PolyForm Internal Use 1.0.0 ＋ 公式バイナリのパッケージ再配布の許可。[日本語の参考訳](LICENSEjp.txt)）。
 同梱しているものは [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。問い合わせは [Issues](https://github.com/amru195704/UwDiff/issues) へ。
+UwDiff の機能は、予告なく追加・変更・削除することがあります。
 **手元の巨大ファイルで測った結果——とくに負けていた報告を歓迎します。**

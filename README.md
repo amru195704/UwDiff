@@ -19,7 +19,7 @@
 
 > ログでも CSV でも Excel でも PDF でも。Shift-JIS でも UTF-16 でも。1 本 10GB でも、1 万本のフォルダでも。
 
-📥 **[ダウンロード](https://github.com/amru195704/UwDiff/releases/latest)** ・ 🌐 **[公式サイト](https://uvp.y42u.net/uwdiff/)** ・ 📊 **[実測の全データ](https://uvp.y42u.net/uwdiff-benchmarks/)** ・ 👤 **[作者の GitHub](https://github.com/amru195704)**
+📥 **[ダウンロード](https://tech.y42u.net/download/#uwdiff)**（[GitHub Releases](https://github.com/amru195704/UwDiff/releases/latest) にも同じ物） ・ 🌐 **[公式サイト](https://uvp.y42u.net/uwdiff/)** ・ 📊 **[実測の全データ](https://uvp.y42u.net/uwdiff-benchmarks/)** ・ 👤 **[作者の GitHub](https://github.com/amru195704)**
 
 | | |
 |---|---|

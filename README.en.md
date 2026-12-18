@@ -19,7 +19,7 @@
 
 > Logs, CSV, Excel or PDF. Shift-JIS or UTF-16. One 10 GB file or a folder of 10,000 files.
 
-📥 **[Download](https://github.com/amru195704/UwDiff/releases/latest)** · 🌐 **[Official site](https://uvp.y42u.net/en/uwdiff-en/)** · 📊 **[All measurements](https://uvp.y42u.net/en/uwdiff-benchmarks-en/)** · 👤 **[Author on GitHub](https://github.com/amru195704)**
+📥 **[Download](https://uvp.y42u.net/en/uw-downloads-en/#uwdiff)** (same files on [GitHub Releases](https://github.com/amru195704/UwDiff/releases/latest)) · 🌐 **[Official site](https://uvp.y42u.net/en/uwdiff-en/)** · 📊 **[All measurements](https://uvp.y42u.net/en/uwdiff-benchmarks-en/)** · 👤 **[Author on GitHub](https://github.com/amru195704)**
 
 | | |
 |---|---|

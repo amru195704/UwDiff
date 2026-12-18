@@ -15,7 +15,7 @@
 > - **What stays**: opening, searching and comparing large text files, multi-file search, folder comparison and key-based CSV/TSV comparison remain available at no charge.
 > - **Current version (2.x)**: the releases stay on GitHub and keep all their current features. Future fixes will go into 3.0 and later.
 
-**A free tool that compares many and huge files fast — in any format, any character encoding, on any OS.** Ships with a GUI (UwDiff) and a CLI (`uvd`).
+**A tool that compares many and huge files fast — in any format, any character encoding, on any OS.** Ships with a GUI (UwDiff) and a CLI (`uvd`).
 
 > Logs, CSV, Excel or PDF. Shift-JIS or UTF-16. One 10 GB file or a folder of 10,000 files.
 

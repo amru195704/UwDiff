@@ -11,8 +11,8 @@
 > | Applying differences in UwDiff (`uvd apply`, and applying accepted changes in the app) | [UwVCmp](https://tech-en.y42u.net/uwvcmp/) |
 >
 > - **When**: 3.0 will be released in January 2027.
-> - **Why**: each format relies on third-party components and has to be checked on three operating systems. That has become a lot of work, so we are bringing it together in UwVGrep and UwVCmp. From 3.0, these features will require a license there (a 7-day trial is available). Those sales fund development, including UwView and UwDiff.
-> - **What stays**: opening, searching and comparing large text files, multi-file search, folder comparison and key-based CSV/TSV comparison remain available at no charge.
+> - **Why**: each format relies on third-party components and has to be checked on three operating systems. That has become a lot of work, so we are bringing it together in UwVGrep and UwVCmp. From 3.0, these features will require a license there (a 7-day trial is available).
+> - **What stays**: opening, searching and comparing large text files, multi-file search, folder comparison and key-based CSV/TSV comparison **still work** as before.
 > - **Current version (2.x)**: the releases stay on GitHub and keep all their current features. Future fixes will go into 3.0 and later.
 
 **A tool that compares many and huge files fast — in any format, any character encoding, on any OS.** Ships with a GUI (UwDiff) and a CLI (`uvd`).

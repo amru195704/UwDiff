@@ -242,7 +242,7 @@ Exit codes follow diff (0 = same, 1 = different, 2 = error). See the [user manua
 | 🏠 **Product page** | [UwDiff](https://uvp.y42u.net/en/uwdiff-en/) ([日本語](https://uvp.y42u.net/uwdiff/)) |
 | 📖 **User manual** | [docs/manual.en.md](docs/manual.en.md) · [on the site](https://uvp.y42u.net/en/uwdiff-manual-en/) |
 | 📊 **All measurements and conditions** | [Benchmarks page](https://uvp.y42u.net/en/uwdiff-benchmarks-en/). **Losses are listed as they are** |
-| 🧾 **Release notes** | [v2.0.3](https://github.com/amru195704/UwDiff/releases/tag/v2.0.3) (previous: [v2.0.2](https://github.com/amru195704/UwDiff/releases/tag/v2.0.2), [v2.0.1](https://github.com/amru195704/UwDiff/releases/tag/v2.0.1), [v2.0.0](https://github.com/amru195704/UwDiff/releases/tag/v2.0.0), [v1.0.0](https://github.com/amru195704/UwDiff/releases/tag/v1.0.0)) |
+| 🧾 **Release notes** | [v2.0.4](https://github.com/amru195704/UwDiff/releases/tag/v2.0.4) (previous: [v2.0.3](https://github.com/amru195704/UwDiff/releases/tag/v2.0.3), [v2.0.2](https://github.com/amru195704/UwDiff/releases/tag/v2.0.2), [v2.0.1](https://github.com/amru195704/UwDiff/releases/tag/v2.0.1), [v2.0.0](https://github.com/amru195704/UwDiff/releases/tag/v2.0.0), [v1.0.0](https://github.com/amru195704/UwDiff/releases/tag/v1.0.0)) |
 | ▶ **Video (YouTube)** | [Demo (English)](https://www.youtube.com/watch?v=TeDYh7_MsjU) · [日本語](https://www.youtube.com/watch?v=qc1sY8wmOTc) |
 | 📖 **Choosing a comparison tool on six axes** | [Article](https://uvp.y42u.net/en/blog/uwdiff-six-axes-en/) |
 | 📖 **Why I built UwDiff** | [Article](https://uvp.y42u.net/en/blog/uwdiff-why-built-en/) |

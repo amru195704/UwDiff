@@ -245,7 +245,7 @@ uvd apply 旧.csv 新.csv 採る差分.csv -o 結果.csv  # 採った変更だ�
 | 🏠 **製品ページ** | [UwDiff](https://uvp.y42u.net/uwdiff/)（[English](https://uvp.y42u.net/en/uwdiff-en/)） |
 | 📖 **操作マニュアル** | [docs/manual.ja.md](docs/manual.ja.md) ・ [サイト版](https://uvp.y42u.net/uwdiff-manual/)（[English](https://uvp.y42u.net/en/uwdiff-manual-en/)） |
 | 📊 **実測の全データと条件** | [実測のページ](https://uvp.y42u.net/uwdiff-benchmarks/)（[English](https://uvp.y42u.net/en/uwdiff-benchmarks-en/)）・[docs/benchmarks.md](docs/benchmarks.md)（UwDiff だけの数字・1.1.0 の比較）。**負けている数字もそのまま載せています** |
-| 🧾 **リリースノート** | [v2.0.3](https://github.com/amru195704/UwDiff/releases/tag/v2.0.3)（前の版 [v2.0.2](https://github.com/amru195704/UwDiff/releases/tag/v2.0.2)・[v2.0.1](https://github.com/amru195704/UwDiff/releases/tag/v2.0.1)・[v2.0.0](https://github.com/amru195704/UwDiff/releases/tag/v2.0.0)・[v1.0.0](https://github.com/amru195704/UwDiff/releases/tag/v1.0.0)） |
+| 🧾 **リリースノート** | [v2.0.4](https://github.com/amru195704/UwDiff/releases/tag/v2.0.4)（前の版 [v2.0.3](https://github.com/amru195704/UwDiff/releases/tag/v2.0.3)・[v2.0.2](https://github.com/amru195704/UwDiff/releases/tag/v2.0.2)・[v2.0.1](https://github.com/amru195704/UwDiff/releases/tag/v2.0.1)・[v2.0.0](https://github.com/amru195704/UwDiff/releases/tag/v2.0.0)・[v1.0.0](https://github.com/amru195704/UwDiff/releases/tag/v1.0.0)） |
 | ▶ **動画（YouTube）** | [操作デモ（日本語）](https://www.youtube.com/watch?v=qc1sY8wmOTc) ・ [English](https://www.youtube.com/watch?v=TeDYh7_MsjU) |
 | 📖 **比べる道具を 6 つの軸で選ぶ** | [記事](https://uvp.y42u.net/blog/uwdiff-six-axes/) |
 | 📖 **なぜ UwDiff を作ったか** | [記事](https://uvp.y42u.net/blog/uwdiff-why-built/) |

@@ -59,6 +59,8 @@ public static class Program
         反映のオプション:
           -o 結果              書き出し先（旧の文字コード・BOM・区切り・改行・引用符を保つ）
           -enc・-enc-old・-enc-new・-d・-quote は表の比較と同じ
+
+        詳しい使い方: https://uvp.y42u.net/uwdiff-manual/
         """;
 
     /// <summary>

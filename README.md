@@ -2,31 +2,32 @@
 
 [English](README.en.md)
 
-> **【お知らせ】次の大きな版（3.0）で、UwView・UwDiff から一部の機能を外します**（2026 年 12 月 17 日）
+> **【お知らせ】3.1.0 で、UwView・UwDiff から一部の機能を外しました**（2026 年 12 月 20 日）
 >
-> | 外す機能 | これから使えるアプリ |
+> | 外した機能 | これから使えるアプリ |
 > |---|---|
 > | 圧縮ファイル（gz・bz2・xz・lzma・zst・lz4・br）を開く・探す・比べる | [UwVGrep](https://tech.y42u.net/uwvgrep/)・[UwVCmp](https://tech.y42u.net/uwvcmp/) |
 > | PDF・Word・Excel の文字を開く・探す・比べる | [UwVGrep](https://tech.y42u.net/uwvgrep/)・[UwVCmp](https://tech.y42u.net/uwvcmp/) |
 > | UwDiff の差分の反映（`uvd apply` と、画面の［採った変更を反映…］） | [UwVCmp](https://tech.y42u.net/uwvcmp/) |
 >
-> - **時期**: 3.0 は 2027 年 1 月に公開します。
-> - **理由**: 形式ごとに外部の部品を使い、3 つの OS で動作を確かめる手間が大きくなったため、UwVGrep・UwVCmp にまとめます。3.0 からは、この 2 つでこれらの機能を使うのに追加機能キーが必要です（7 日間の試用があります）。
+> - **時期**: 2027 年 1 月の予定でしたが、脆弱性（CVE-2026-111497）を直すため、早めて公開しました。**3.1.0 に更新してください。**
+> - **理由**: 形式ごとに外部の部品を使い、3 つの OS で動作を確かめる手間が大きくなったため、UwVGrep・UwVCmp にまとめました。3.1.0 からは、この 2 つでこれらの機能を使うのに追加機能キーが必要です（試用があります）。読む形式が減るので、細工されたファイルの影響を受ける入り口も減ります。
 > - **変わらないこと**: 大きなテキストを開く・探す・比べる、複数ファイルの検索、フォルダの比較、CSV・TSV のキー照合は、これまでどおり**使えます**。
-> - **今の版（2.x）**: GitHub のリリースに残し、今の機能のまま使い続けられます。今後の修正は 3.0 以降に入れます。
+> - **前の版（2.x）**: GitHub のリリースに残していますが、この脆弱性は直っていません。使い続ける場合は、出どころの分からない `.br` ファイルを開かない・探さない・比べないでください。
+> - **Homebrew・Scoop・Snap**: 更新すると 3.1.0 になります。Snap は自動で更新されます。
 
-**どんな形式・文字コード・OS でも、多数・巨大ファイルを高速に比べる道具。** 画面（UwDiff）と CLI（`uvd`）を同梱。
+**どんな文字コード・OS でも、多数・巨大なテキスト・CSV を高速に比べる道具。** 画面（UwDiff）と CLI（`uvd`）を同梱。
 
-> ログでも CSV でも Excel でも PDF でも。Shift-JIS でも UTF-16 でも。1 本 10GB でも、1 万本のフォルダでも。
+> ログでも CSV でもソースでも。Shift-JIS でも UTF-16 でも。1 本 10GB でも、1 万本のフォルダでも。
 
 📥 **[ダウンロード](https://tech.y42u.net/download/#uwdiff)**（[GitHub Releases](https://github.com/amru195704/UwDiff/releases/latest) にも同じ物） ・ 🌐 **[公式サイト](https://uvp.y42u.net/uwdiff/)** ・ 📊 **[実測の全データ](https://uvp.y42u.net/uwdiff-benchmarks/)** ・ 👤 **[作者の GitHub](https://github.com/amru195704)**
 
 | | |
 |---|---|
-| **形式** | テキスト（ログ・CSV・TSV・ソース）／圧縮 7 形式（gz・bz2・xz・lzma・zst・lz4・br）の中身／Word（.docx）・Excel（.xlsx）・PDF の文字 |
+| **形式** | テキスト（ログ・CSV・TSV・ソース） |
 | **文字コード** | UTF-8・Shift-JIS（CP932）・EUC-JP・UTF-16（BOM あり・なし）を自動判定。旧と新で違ってもよい |
 | **比べ方** | テキスト（行の並びを保つ・unified diff）／表（キー列で照合・**行の順番が違ってもよい**・セル単位）／順番を問わない比較／フォルダ対フォルダ |
-| **採る変更だけ反映** | 表の差分から採る行を選び、旧の文字コード・区切り・改行・引用符を保って新しいファイルを書く |
+| **違いだけを見る** | 比べない列・数の許容差・比べない部分（時刻など）を選べる。結果を HTML 1 つの報告書に書き出せる |
 | **大きさ・速さ** | CSV 10GB × 2 本のキー照合 約 21 秒、テキスト 10GB × 2 本 約 21 秒（MacBook Air M4 の実測）。メモリを超えても一時ファイルへ逃がして止まらない |
 | **OS** | macOS・Linux・Windows |
 
@@ -142,7 +143,7 @@
 **CLI で比べて、結果をそのまま画面で開けます。**
 
 ```
-uvd 旧.log.gz 新.log.gz -open
+uvd 旧.log 新.log -open
 ```
 
 → 読み物: [なぜ UwDiff を作ったか](https://uvp.y42u.net/blog/uwdiff-why-built/)
@@ -157,12 +158,12 @@ uvd 旧.log.gz 新.log.gz -open
 | CLI | ○ `uvd` | ○（スクリプト） | ○ | ○（SQL） | ○ |
 | CLI の結果をそのまま画面へ | ○ `-open` | — | — | — | — |
 | 文字コード | **自動判定**・旧と新で違ってもよい | 手で指定 | UTF-8 が前提 | UTF-8・UTF-16・Latin-1（ほかは拡張） | バイトのまま |
-| 表をキー列で照合（行順が違ってもよい） | ○（CSV・TSV・Excel） | ○ | ○ | ○（SQL を書く） | × |
+| 表をキー列で照合（行順が違ってもよい） | ○（CSV・TSV） | ○ | ○ | ○（SQL を書く） | × |
 | テキストを行の並びで比べる | ○ | ○ | × | × | ○ |
 | フォルダどうし | ○ | ○ | × | × | ○（`-r`） |
-| 圧縮ファイルの中身 | **7 形式** | gz・bz2・xz・zip・7z など | Snappy | gzip・zstd | × |
-| Word・Excel・PDF | ○ | ○（読み取り専用） | xlsx を CSV に書き出す | xlsx を読む | × |
-| 採る変更だけを反映 | ○（元の文字コード・区切り・改行を保つ） | ○（画面でコピー） | × | SQL を書く | `patch` で全部当てる |
+| 圧縮ファイルの中身 | ×（UwVCmp で） | gz・bz2・xz・zip・7z など | Snappy | gzip・zstd | × |
+| Word・Excel・PDF | ×（UwVCmp で） | ○（読み取り専用） | xlsx を CSV に書き出す | xlsx を読む | × |
+| 採る変更だけを反映 | ×（UwVCmp で） | ○（画面でコピー） | × | SQL を書く | `patch` で全部当てる |
 
 各道具には、ここに挙げていない得意な所があります（Beyond Compare の画像・バイナリ比較や 3 方向マージ、qsv の多数の CSV 加工、DuckDB の分析 SQL など）。資料と確かめた日は[実測のページ](https://uvp.y42u.net/uwdiff-benchmarks/)にあります。
 
@@ -178,7 +179,7 @@ uvd 旧.log.gz 新.log.gz -open
 | **Shift-JIS と UTF-8 が混ざった 2 本を 1 回だけ比べる** | **`uvd`**（変換せずそのまま） |
 | **同じ 2 本を何度も比べる・メモリを少なく** | 一度 UTF-8 に変換して **qsv diff** も手堅い（行順がそろっていれば同等の速さで、メモリは少ない） |
 | **比べた結果を画面で見る** | **`uvd … -open`**、または UwDiff の画面 |
-| **表の差分から採る変更だけを旧に反映** | **`uvd apply`**（旧の文字コード・区切り・改行・引用符を保つ） |
+| **圧縮ファイル・Word・Excel・PDF を比べる、採る変更だけを反映する** | **[UwVCmp](https://tech.y42u.net/uwvcmp/)** |
 | **メモリに余裕で収まるテキストで、最小の差分が欲しい** | **GNU diff**（`--minimal`） |
 | **画像・バイナリの比較・3 方向マージ** | Beyond Compare などの専用の道具 |
 | **比べたうえで SQL で集計・分析** | **DuckDB** |
@@ -227,11 +228,11 @@ CLI:
 
 ```
 uvd 旧.log 新.log -o 差分.diff                  # テキスト（diff -u と同じ形）
-uvd 旧.log.gz 新.log.gz -open                   # 圧縮のまま比べ、結果を画面で開く
+uvd 旧.log 新.log -open                         # 結果を画面で開く
 uvd 旧.csv 新.csv -key 点名 -o 差分.csv         # 表をキーで照合
-uvd 台帳_9月.xlsx 台帳_10月.xlsx -key 点名       # Excel のシートごと
+uvd 旧.csv 新.csv -key 点名 -ignore 更新日時      # 比べない列を除く
 uvd 納品_前回/ 納品_今回/ -o 一覧.csv           # フォルダ対フォルダ
-uvd apply 旧.csv 新.csv 採る差分.csv -o 結果.csv  # 採った変更だけを旧に反映
+uvd 旧.csv 新.csv -key 点名 -html 報告.html       # HTML の報告書に書き出す
 ```
 
 終了コードは diff と同じ（0 = 同じ・1 = 違いあり・2 = エラー）。詳しくは [操作マニュアル](docs/manual.ja.md)（[English](docs/manual.en.md)）。
@@ -245,7 +246,7 @@ uvd apply 旧.csv 新.csv 採る差分.csv -o 結果.csv  # 採った変更だ�
 | 🏠 **製品ページ** | [UwDiff](https://uvp.y42u.net/uwdiff/)（[English](https://uvp.y42u.net/en/uwdiff-en/)） |
 | 📖 **操作マニュアル** | [docs/manual.ja.md](docs/manual.ja.md) ・ [サイト版](https://uvp.y42u.net/uwdiff-manual/)（[English](https://uvp.y42u.net/en/uwdiff-manual-en/)） |
 | 📊 **実測の全データと条件** | [実測のページ](https://uvp.y42u.net/uwdiff-benchmarks/)（[English](https://uvp.y42u.net/en/uwdiff-benchmarks-en/)）・[docs/benchmarks.md](docs/benchmarks.md)（UwDiff だけの数字・1.1.0 の比較）。**負けている数字もそのまま載せています** |
-| 🧾 **リリースノート** | [v2.0.4](https://github.com/amru195704/UwDiff/releases/tag/v2.0.4)（前の版 [v2.0.3](https://github.com/amru195704/UwDiff/releases/tag/v2.0.3)・[v2.0.2](https://github.com/amru195704/UwDiff/releases/tag/v2.0.2)・[v2.0.1](https://github.com/amru195704/UwDiff/releases/tag/v2.0.1)・[v2.0.0](https://github.com/amru195704/UwDiff/releases/tag/v2.0.0)・[v1.0.0](https://github.com/amru195704/UwDiff/releases/tag/v1.0.0)） |
+| 🧾 **リリースノート** | [v3.1.0](https://github.com/amru195704/UwDiff/releases/tag/v3.1.0)（前の版 [v2.0.4](https://github.com/amru195704/UwDiff/releases/tag/v2.0.4)・[v2.0.3](https://github.com/amru195704/UwDiff/releases/tag/v2.0.3)・[v2.0.2](https://github.com/amru195704/UwDiff/releases/tag/v2.0.2)・[v2.0.1](https://github.com/amru195704/UwDiff/releases/tag/v2.0.1)・[v2.0.0](https://github.com/amru195704/UwDiff/releases/tag/v2.0.0)・[v1.0.0](https://github.com/amru195704/UwDiff/releases/tag/v1.0.0)） |
 | ▶ **動画（YouTube）** | [操作デモ（日本語）](https://www.youtube.com/watch?v=qc1sY8wmOTc) ・ [English](https://www.youtube.com/watch?v=TeDYh7_MsjU) |
 | 📖 **比べる道具を 6 つの軸で選ぶ** | [記事](https://uvp.y42u.net/blog/uwdiff-six-axes/) |
 | 📖 **なぜ UwDiff を作ったか** | [記事](https://uvp.y42u.net/blog/uwdiff-why-built/) |
@@ -286,8 +287,8 @@ dotnet run -c Release --project src/UwDiff.App  # 画面
 
 | 場所 | 中身 |
 |---|---|
-| `src/UwDiff.Core/` | 比較エンジン: 表のキー照合（`Diff/`）・テキストの比較（`Text/`）・フォルダ（`Folders/`）・反映（`Apply/`）・文字コード・入力の見分け |
-| `src/UwView.Formats/` | [UwView](https://github.com/amru195704/UwView) の公開部品から写した、圧縮の展開と Word・Excel・PDF の文字の取り出し（変えずに写す。元は `UPSTREAM.md`） |
+| `src/UwDiff.Core/` | 比較エンジン: 表のキー照合（`Diff/`）・テキストの比較（`Text/`）・フォルダ（`Folders/`）・文字コード・入力の見分け |
+| `src/UwView.Formats/` | [UwView](https://github.com/amru195704/UwView) の公開部品から写した、ファイルの形式の見分けなど（変えずに写す。元は `UPSTREAM.md`） |
 | `src/Uvd.Cli/` | CLI `uvd` |
 | `src/UwDiff.App/` | 画面（Avalonia） |
 | `src/UwDiff.UiTests/` | 画面の試験（Avalonia Headless） |

@@ -2,31 +2,32 @@
 
 [日本語](README.md)
 
-> **Notice: some features will be removed from UwView and UwDiff in the next major version (3.0)** (December 17, 2026)
+> **Notice: some features have been removed from UwView and UwDiff in 3.1.0** (December 20, 2026)
 >
-> | Feature being removed | Where to find it |
+> | Removed feature | Where to find it |
 > |---|---|
 > | Opening, searching and comparing compressed files (gz, bz2, xz, lzma, zst, lz4, br) | [UwVGrep](https://tech-en.y42u.net/uwvgrep/), [UwVCmp](https://tech-en.y42u.net/uwvcmp/) |
 > | Opening, searching and comparing text in PDF, Word and Excel files | [UwVGrep](https://tech-en.y42u.net/uwvgrep/), [UwVCmp](https://tech-en.y42u.net/uwvcmp/) |
 > | Applying differences in UwDiff (`uvd apply`, and applying accepted changes in the app) | [UwVCmp](https://tech-en.y42u.net/uwvcmp/) |
 >
-> - **When**: 3.0 will be released in January 2027.
-> - **Why**: each format relies on third-party components and has to be checked on three operating systems. That has become a lot of work, so we are bringing it together in UwVGrep and UwVCmp. From 3.0, these features will require a license there (a 7-day trial is available).
+> - **When**: this was planned for January 2027. We released it early to fix a vulnerability (CVE-2026-111497). **Please update to 3.1.0.**
+> - **Why**: each format relied on third-party components and had to be checked on three operating systems. That had become a lot of work, so we have brought it together in UwVGrep and UwVCmp. From 3.1.0, these features require an add-on license key there (a trial is available). Reading fewer formats also leaves fewer ways for a crafted file to affect the app.
 > - **What stays**: opening, searching and comparing large text files, multi-file search, folder comparison and key-based CSV/TSV comparison **still work** as before.
-> - **Current version (2.x)**: the releases stay on GitHub and keep all their current features. Future fixes will go into 3.0 and later.
+> - **Previous versions (2.x)**: the releases stay on GitHub but do not have this fix. If you keep using one, do not open, search or compare `.br` files from sources you do not know.
+> - **Homebrew, Scoop and Snap**: updating gives you 3.1.0. The Snap updates automatically.
 
-**A tool that compares many and huge files fast — in any format, any character encoding, on any OS.** Ships with a GUI (UwDiff) and a CLI (`uvd`).
+**A tool that compares many and huge text and CSV files fast — in any character encoding, on any OS.** Ships with a GUI (UwDiff) and a CLI (`uvd`).
 
-> Logs, CSV, Excel or PDF. Shift-JIS or UTF-16. One 10 GB file or a folder of 10,000 files.
+> Logs, CSV or source code. Shift-JIS or UTF-16. One 10 GB file or a folder of 10,000 files.
 
 📥 **[Download](https://uvp.y42u.net/en/uw-downloads-en/#uwdiff)** (same files on [GitHub Releases](https://github.com/amru195704/UwDiff/releases/latest)) · 🌐 **[Official site](https://uvp.y42u.net/en/uwdiff-en/)** · 📊 **[All measurements](https://uvp.y42u.net/en/uwdiff-benchmarks-en/)** · 👤 **[Author on GitHub](https://github.com/amru195704)**
 
 | | |
 |---|---|
-| **Formats** | text (logs, CSV, TSV, source), the content of 7 compression formats (gz, bz2, xz, lzma, zst, lz4, br), text of Word (.docx), Excel (.xlsx) and PDF |
+| **Formats** | text (logs, CSV, TSV, source) |
 | **Encodings** | UTF-8, Shift-JIS (CP932), EUC-JP, UTF-16 (with or without BOM), detected automatically; old and new may differ |
 | **Comparisons** | text (order-preserving, unified diff), tables (key columns, **row order may differ**, cell by cell), order-independent lines, folder vs folder |
-| **Apply selected changes** | pick rows of a table diff and write a new file, keeping the old file's encoding, delimiter, line endings and quoting |
+| **See only what matters** | leave out columns, allow a numeric tolerance, ignore parts of a line such as timestamps; write the result as a single HTML report |
 | **Size and speed** | key matching of CSV 10 GB × 2 in about 21 s, text 10 GB × 2 in about 21 s (measured on a MacBook Air M4). Spills to temporary files instead of running out of memory |
 | **OS** | macOS, Linux, Windows |
 
@@ -140,7 +141,7 @@ Text, UTF-8, from "Compare" until the result is displayed.
 **Compare on the command line and open the result straight in the GUI:**
 
 ```
-uvd old.log.gz new.log.gz -open
+uvd old.log new.log -open
 ```
 
 → Read more: [Why I built UwDiff](https://uvp.y42u.net/en/blog/uwdiff-why-built-en/)
@@ -155,12 +156,12 @@ uvd old.log.gz new.log.gz -open
 | CLI | yes, `uvd` | yes (scripts) | yes | yes (SQL) | yes |
 | CLI result straight into the GUI | yes, `-open` | — | — | — | — |
 | Encodings | **auto-detected**; old and new may differ | set by hand | assumes UTF-8 | UTF-8, UTF-16, Latin-1 (others via extension) | raw bytes |
-| Tables by key (row order may differ) | yes (CSV, TSV, Excel) | yes | yes | yes (write SQL) | no |
+| Tables by key (row order may differ) | yes (CSV, TSV) | yes | yes | yes (write SQL) | no |
 | Text, order-preserving | yes | yes | no | no | yes |
 | Folder vs folder | yes | yes | no | no | yes (`-r`) |
-| Inside compressed files | **7 formats** | gz, bz2, xz, zip, 7z and more | Snappy | gzip, zstd | no |
-| Word, Excel, PDF | yes | yes (read-only) | exports xlsx to CSV | reads xlsx | no |
-| Apply only the picked changes | yes (keeps encoding, delimiter, line endings) | yes (copy in the GUI) | no | write SQL | `patch` applies all |
+| Inside compressed files | no (UwVCmp) | gz, bz2, xz, zip, 7z and more | Snappy | gzip, zstd | no |
+| Word, Excel, PDF | no (UwVCmp) | yes (read-only) | exports xlsx to CSV | reads xlsx | no |
+| Apply only the picked changes | no (UwVCmp) | yes (copy in the GUI) | no | write SQL | `patch` applies all |
 
 Each tool has strengths not listed here (Beyond Compare's image and binary compare and 3-way merge, qsv's many CSV commands, DuckDB's analytical SQL). Sources and the dates they were checked are on the [benchmarks page](https://uvp.y42u.net/en/uwdiff-benchmarks-en/).
 
@@ -176,7 +177,7 @@ Each tool has strengths not listed here (Beyond Compare's image and binary compa
 | **Compare a Shift-JIS file with a UTF-8 one, once** | **`uvd`** (as is, no conversion) |
 | **Compare the same pair many times, with little memory** | convert to UTF-8 once, then **qsv diff** is a solid choice (a tie in speed when rows are in order, and less memory) |
 | **See the result in a GUI** | **`uvd … -open`**, or the UwDiff GUI |
-| **Apply only the picked changes from a table diff** | **`uvd apply`** (keeps the old file's encoding, delimiter, line endings and quoting) |
+| **Compare compressed files, Word, Excel or PDF, or apply only the picked changes** | **[UwVCmp](https://tech-en.y42u.net/uwvcmp/)** |
 | **Get a minimal diff of text that fits easily in memory** | **GNU diff** (`--minimal`) |
 | **Compare images or binaries, or do a 3-way merge** | a dedicated tool such as Beyond Compare |
 | **Aggregate or analyse with SQL after comparing** | **DuckDB** |
@@ -224,11 +225,11 @@ CLI:
 
 ```
 uvd old.log new.log -o changes.diff               # text (same format as diff -u)
-uvd old.log.gz new.log.gz -open                   # compare compressed files, open the result in the GUI
+uvd old.log new.log -open                         # open the result in the GUI
 uvd old.csv new.csv -key ID -o diff.csv           # tables by key
-uvd ledger_09.xlsx ledger_10.xlsx -key ID         # Excel, sheet by sheet
+uvd old.csv new.csv -key ID -ignore updated       # leave a column out of the comparison
 uvd release_prev/ release_now/ -o list.csv        # folder vs folder
-uvd apply old.csv new.csv picked.csv -o out.csv   # apply only the picked changes
+uvd old.csv new.csv -key ID -html report.html     # write an HTML report
 ```
 
 Exit codes follow diff (0 = same, 1 = different, 2 = error). See the [user manual](docs/manual.en.md) ([日本語](docs/manual.ja.md)).
@@ -242,7 +243,7 @@ Exit codes follow diff (0 = same, 1 = different, 2 = error). See the [user manua
 | 🏠 **Product page** | [UwDiff](https://uvp.y42u.net/en/uwdiff-en/) ([日本語](https://uvp.y42u.net/uwdiff/)) |
 | 📖 **User manual** | [docs/manual.en.md](docs/manual.en.md) · [on the site](https://uvp.y42u.net/en/uwdiff-manual-en/) |
 | 📊 **All measurements and conditions** | [Benchmarks page](https://uvp.y42u.net/en/uwdiff-benchmarks-en/). **Losses are listed as they are** |
-| 🧾 **Release notes** | [v2.0.4](https://github.com/amru195704/UwDiff/releases/tag/v2.0.4) (previous: [v2.0.3](https://github.com/amru195704/UwDiff/releases/tag/v2.0.3), [v2.0.2](https://github.com/amru195704/UwDiff/releases/tag/v2.0.2), [v2.0.1](https://github.com/amru195704/UwDiff/releases/tag/v2.0.1), [v2.0.0](https://github.com/amru195704/UwDiff/releases/tag/v2.0.0), [v1.0.0](https://github.com/amru195704/UwDiff/releases/tag/v1.0.0)) |
+| 🧾 **Release notes** | [v3.1.0](https://github.com/amru195704/UwDiff/releases/tag/v3.1.0) (previous: [v2.0.4](https://github.com/amru195704/UwDiff/releases/tag/v2.0.4), [v2.0.3](https://github.com/amru195704/UwDiff/releases/tag/v2.0.3), [v2.0.2](https://github.com/amru195704/UwDiff/releases/tag/v2.0.2), [v2.0.1](https://github.com/amru195704/UwDiff/releases/tag/v2.0.1), [v2.0.0](https://github.com/amru195704/UwDiff/releases/tag/v2.0.0), [v1.0.0](https://github.com/amru195704/UwDiff/releases/tag/v1.0.0)) |
 | ▶ **Video (YouTube)** | [Demo (English)](https://www.youtube.com/watch?v=TeDYh7_MsjU) · [日本語](https://www.youtube.com/watch?v=qc1sY8wmOTc) |
 | 📖 **Choosing a comparison tool on six axes** | [Article](https://uvp.y42u.net/en/blog/uwdiff-six-axes-en/) |
 | 📖 **Why I built UwDiff** | [Article](https://uvp.y42u.net/en/blog/uwdiff-why-built-en/) |

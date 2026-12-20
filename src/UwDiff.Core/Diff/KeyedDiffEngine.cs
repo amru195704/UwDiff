@@ -25,6 +25,7 @@ public sealed class KeyedDiffEngine
     internal bool Quotes;
     internal bool SameLayout;
     internal CompareColumn[] Columns = Array.Empty<CompareColumn>();
+    internal decimal Tolerance;
     internal Encoding WorkEncoding = Encoding.UTF8;
     internal bool WorkIsUtf8 = true;
     internal bool CheckDuplicates;
@@ -163,17 +164,34 @@ public sealed class KeyedDiffEngine
         KeyIndexNew = fn.KeyIndex;
         SingleKey = KeyIndexOld.Length == 1;
         SameLayout = ho.SequenceEqual(hn) && DelimOld == DelimNew;
+        string[] keyNames = KeyIndexOld.Select(i => ho[i]).Concat(KeyIndexNew.Select(i => hn[i])).Distinct().ToArray();
+        ColumnPlan? plan = _o.Columns.IsDefault ? null : _o.Columns.Resolve(ho, hn, keyNames, _o.KnownColumn);
+        Tolerance = _o.Columns.Tolerance;
+        // 比べる列だけを並べる（比べない列は、行が違うときに見ない。結果の IgnoredColumns に必ず残す）
+        bool Use(string name)
+        {
+            if (plan == null || plan.Compared(name)) return true;
+            if (!keyNames.Contains(name) && !res.IgnoredColumns.Contains(name)) res.IgnoredColumns.Add(name);
+            return false;
+        }
+        bool Numeric(string name)
+        {
+            if (plan?.Numeric(name) != true) return false;
+            if (!res.NumericColumns.Contains(name)) res.NumericColumns.Add(name);
+            return true;
+        }
         var cols = new List<CompareColumn>();
         for (int i = 0; i < ho.Length; i++)
         {
+            if (!Use(ho[i])) continue;
             int j = Array.IndexOf(hn, ho[i]);
-            cols.Add(new CompareColumn(i, j, Encoding.UTF8.GetBytes(ho[i])));
+            cols.Add(new CompareColumn(i, j, Encoding.UTF8.GetBytes(ho[i]), Numeric(ho[i])));
             if (j < 0) res.OldOnlyColumns.Add(ho[i]);
         }
         for (int j = 0; j < hn.Length; j++)
         {
-            if (Array.IndexOf(ho, hn[j]) >= 0) continue;
-            cols.Add(new CompareColumn(-1, j, Encoding.UTF8.GetBytes(hn[j])));
+            if (Array.IndexOf(ho, hn[j]) >= 0 || !Use(hn[j])) continue;
+            cols.Add(new CompareColumn(-1, j, Encoding.UTF8.GetBytes(hn[j]), Numeric(hn[j])));
             res.NewOnlyColumns.Add(hn[j]);
         }
         Columns = cols.ToArray();
@@ -342,6 +360,8 @@ public sealed class KeyedDiffEngine
             res.ChangedRows += w.Sink.ChangedRows;
             res.ChangedCells += w.Sink.ChangedCells;
             res.SameRows += w.Sink.SameRows;
+            res.NearValues += w.Sink.NearValues;
+            res.UnreadableNumbers += w.Sink.UnreadableNumbers;
         }
         res.OldRows = fo.Rows;
         res.NewRows = fn.Rows;

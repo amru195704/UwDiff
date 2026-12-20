@@ -24,7 +24,7 @@ internal sealed class DiffSink : IDisposable
     private char[] _chars = new char[1024];
     private byte[] _tmp = new byte[4096];
 
-    public long Added, Deleted, ChangedRows, ChangedCells, SameRows;
+    public long Added, Deleted, ChangedRows, ChangedCells, SameRows, NearValues, UnreadableNumbers;
 
     public DiffSink(bool enabled, Encoding workEncoding, bool workIsUtf8, Func<string> newPath, string? extraColumn = null)
     {

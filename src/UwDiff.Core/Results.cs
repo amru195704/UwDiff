@@ -30,6 +30,17 @@ public sealed class ResultPackage
     public bool IgnoreAllSpace { get; set; }
     public bool IgnoreCase { get; set; }
     public bool StrictEol { get; set; }
+    /// <summary>table: 比べない列・比べる列だけ・数として比べる列・許容差（-ignore・-only・-num・-tol に渡した形）。</summary>
+    public List<string> IgnoreColumns { get; set; } = new();
+    public List<string> OnlyColumns { get; set; } = new();
+    public List<string> NumericColumns { get; set; } = new();
+    public string? Tolerance { get; set; }
+    /// <summary>table: 実際に比べなかった列（キー列は入らない）と、数として比べた値の数。</summary>
+    public List<string> NotCompared { get; set; } = new();
+    public long NearValues { get; set; }
+    public long UnreadableNumbers { get; set; }
+    /// <summary>text: 比べない部分の式（-ignore-re）。</summary>
+    public List<string> IgnoreParts { get; set; } = new();
     /// <summary>要約（CLI が出したのと同じ行）。</summary>
     public List<string> Summary { get; set; } = new();
 

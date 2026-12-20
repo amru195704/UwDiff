@@ -20,6 +20,7 @@ internal static class TableCommand
         if (io.Office == OfficeKind.Xlsx || inew.Office == OfficeKind.Xlsx) return RunExcel(a, io, inew);
 
         KeyedDiffResult r = Engine(a, io, inew, a.OutPath, null, false, null).Run();
+        Note(a, r);
         Print(a, r);
         return r.Added + r.Deleted + r.ChangedCells > 0 ? 1 : 0;
     }
@@ -34,6 +35,15 @@ internal static class TableCommand
         return r.Added + r.Deleted > 0 ? 1 : 0;
     }
 
+    /// <summary>比べなかった列などの結果を、画面に渡す結果に写す。</summary>
+    private static void Note(CliArgs a, KeyedDiffResult r)
+    {
+        if (a.Result == null) return;
+        a.Result.NotCompared = new List<string>(r.IgnoredColumns);
+        a.Result.NearValues = r.NearValues;
+        a.Result.UnreadableNumbers = r.UnreadableNumbers;
+    }
+
     /// <summary>画面に渡すときは、差分を必ずファイルに書く（-o が無ければ結果の置き場所に）。</summary>
     private static void PrepareResult(CliArgs a, string mode)
     {
@@ -43,7 +53,7 @@ internal static class TableCommand
     }
 
     private static KeyedDiffEngine Engine(CliArgs a, InputFile io, InputFile inew, string? outPath, (string, string)? extra, bool append,
-        (string Old, string New)? sheetPaths, bool wholeLine = false)
+        (string Old, string New)? sheetPaths, bool wholeLine = false, Func<string, bool>? known = null)
     {
         long lastShown = 0;
         var sw = Stopwatch.StartNew();
@@ -59,6 +69,8 @@ internal static class TableCommand
             OutPath = outPath,
             KeyColumns = a.Keys,
             WholeLine = wholeLine,
+            Columns = new ColumnRules { Ignore = a.IgnoreColumns, Only = a.OnlyColumns, Numeric = a.NumericColumns, Tolerance = a.Tolerance ?? 0 },
+            KnownColumn = known,
             OldEncoding = sheetPaths != null || io.IsOffice ? FileEncoding.Utf8 : a.Format.OldEncoding,
             NewEncoding = sheetPaths != null || inew.IsOffice ? FileEncoding.Utf8 : a.Format.NewEncoding,
             Delimiter = sheetPaths != null ? (byte)'\t' : a.Format.Delimiter,
@@ -100,6 +112,12 @@ internal static class TableCommand
             var names = so.Select(s => s.Sheet).Concat(sn.Select(s => s.Sheet)).Distinct().ToList();
             bool first = true, differs = false;
             var totals = new KeyedDiffResult();
+            // 列の指定は、どれか 1 枚のシートにあればよい（どのシートにも無ければ、書きまちがいとして比べる前に止める）
+            bool rules = a.IgnoreColumns.Count + a.OnlyColumns.Count + a.NumericColumns.Count > 0;
+            var headers = rules ? so.Concat(sn).Select(s => CsvFile.Probe(s.Path, FileEncoding.Utf8, (byte)'\t', false).Header).ToArray() : [];
+            foreach (var (names1, option) in new[] { (a.IgnoreColumns, "-ignore"), (a.OnlyColumns, "-only"), (a.NumericColumns, "-num") })
+                foreach (string c in names1)
+                    if (!headers.Any(h => ColumnRules.Find(h, c) != null)) throw new ArgumentException(ColumnRules.NotFound(c, option, headers));
             foreach (string name in names)
             {
                 string? po = so.FirstOrDefault(s => s.Sheet == name).Path, pn = sn.FirstOrDefault(s => s.Sheet == name).Path;
@@ -109,7 +127,7 @@ internal static class TableCommand
                 KeyedDiffResult r;
                 try
                 {
-                    r = Engine(a, io, inew, a.OutPath, ("シート", name), !first, (po, pn)).Run();
+                    r = Engine(a, io, inew, a.OutPath, ("シート", name), !first, (po, pn), known: _ => true).Run();
                 }
                 catch (ArgumentException ex)
                 {
@@ -123,11 +141,16 @@ internal static class TableCommand
                 totals.Added += r.Added; totals.Deleted += r.Deleted; totals.ChangedRows += r.ChangedRows; totals.ChangedCells += r.ChangedCells; totals.SameRows += r.SameRows;
                 totals.OldRows += r.OldRows; totals.NewRows += r.NewRows;
                 totals.KeyColumnNames = r.KeyColumnNames;
+                totals.NearValues += r.NearValues; totals.UnreadableNumbers += r.UnreadableNumbers;
+                foreach (string c in r.IgnoredColumns) if (!totals.IgnoredColumns.Contains(c)) totals.IgnoredColumns.Add(c);
+                foreach (string c in r.NumericColumns) if (!totals.NumericColumns.Contains(c)) totals.NumericColumns.Add(c);
             }
+            Note(a, totals);
             Console.WriteLine($"合計（{names.Count} シート）: 追加 {totals.Added:N0}／削除 {totals.Deleted:N0}／変更 {totals.ChangedRows:N0} 行（{totals.ChangedCells:N0} セル）／同じ {totals.SameRows:N0}");
+            foreach (string line in RuleLines(a, totals)) Console.WriteLine(line);
             if (a.JsonPath != null)
                 OutputGuard.WriteAllText(a.JsonPath, "{" + $"\"old\":{J(io.Path)},\"new\":{J(inew.Path)},\"sheets\":{names.Count},\"keys\":{L(totals.KeyColumnNames)}," +
-                    $"\"oldRows\":{totals.OldRows},\"newRows\":{totals.NewRows},\"added\":{totals.Added},\"deleted\":{totals.Deleted},\"changedRows\":{totals.ChangedRows},\"changedCells\":{totals.ChangedCells},\"same\":{totals.SameRows}" + "}\n");
+                    $"\"oldRows\":{totals.OldRows},\"newRows\":{totals.NewRows},\"added\":{totals.Added},\"deleted\":{totals.Deleted},\"changedRows\":{totals.ChangedRows},\"changedCells\":{totals.ChangedCells},\"same\":{totals.SameRows}" + RulesJson(a, totals) + "}\n");
             return differs || totals.Added + totals.Deleted + totals.ChangedCells > 0 ? 1 : 0;
         }
         finally
@@ -135,6 +158,22 @@ internal static class TableCommand
             try { Directory.Delete(tmp, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
     }
+
+    /// <summary>比べなかった列・数として比べた列を、要約の行にする（指定したときだけ。「同じ」を誤解させないため必ず出す）。</summary>
+    internal static IEnumerable<string> RuleLines(CliArgs a, KeyedDiffResult r)
+    {
+        if (a.OnlyColumns.Count > 0) yield return $"比べた列だけ（-only）: {string.Join(", ", a.OnlyColumns)}";
+        if (a.IgnoreColumns.Count + a.OnlyColumns.Count > 0)
+            yield return $"比べていない列: {(r.IgnoredColumns.Count > 0 ? string.Join(", ", r.IgnoredColumns) : "なし")}";
+        if (a.NumericColumns.Count > 0)
+            yield return $"数として比べた列（-num）: {string.Join(", ", r.NumericColumns)}（許容差 {a.ToleranceText ?? "0"}）"
+                + $"／許容差の中で同じとみなした値 {r.NearValues:N0}／数として読めず文字で比べた値 {r.UnreadableNumbers:N0}";
+    }
+
+    /// <summary>-json に足す分（指定したときだけ。無ければ今までと同じ形）。</summary>
+    private static string RulesJson(CliArgs a, KeyedDiffResult r) =>
+        (a.IgnoreColumns.Count + a.OnlyColumns.Count > 0 ? $",\"ignoredColumns\":{L(r.IgnoredColumns)},\"onlyColumns\":{L(a.OnlyColumns)}" : "")
+        + (a.NumericColumns.Count > 0 ? $",\"numericColumns\":{L(r.NumericColumns)},\"tolerance\":{J(a.ToleranceText ?? "0")},\"nearValues\":{r.NearValues},\"unreadableNumbers\":{r.UnreadableNumbers}" : "");
 
     private static void Print(CliArgs a, KeyedDiffResult r, bool unordered = false)
     {
@@ -149,6 +188,7 @@ internal static class TableCommand
             if (r.OldOnlyColumns.Count > 0) Console.WriteLine($"  旧にしか無い列（新は空として比べた）: {string.Join(", ", r.OldOnlyColumns)}");
             if (r.NewOnlyColumns.Count > 0) Console.WriteLine($"  新にしか無い列（旧は空として比べた）: {string.Join(", ", r.NewOnlyColumns)}");
             Console.WriteLine($"追加 {r.Added:N0}／削除 {r.Deleted:N0}／変更 {r.ChangedRows:N0} 行（{r.ChangedCells:N0} セル）／同じ {r.SameRows:N0}");
+            foreach (string line in RuleLines(a, r)) Console.WriteLine(line);
             if (a.Dup) Console.WriteLine($"キーの重複: 旧 {r.OldDuplicateKeys:N0}・新 {r.NewDuplicateKeys:N0}");
         }
         else Console.WriteLine($"新にだけある行 {r.Added:N0}／旧にだけある行 {r.Deleted:N0}／両方にある行 {r.SameRows:N0}（空の行は数えない）");
@@ -174,7 +214,7 @@ internal static class TableCommand
                 $"\"memoryLimit\":{r.MemoryLimitBytes},\"spilledShards\":{r.SpilledShards},\"spillBytes\":{r.SpillBytes},\"keyLogBytesOnDisk\":{r.KeyLogBytesOnDisk}," +
                 $"\"parseOldSec\":{F(r.ParseOldBusy.TotalSeconds)},\"parseNewSec\":{F(r.ParseNewBusy.TotalSeconds)},\"matchBusySec\":{F(r.MatchBusy.TotalSeconds)},\"compactions\":{r.Compactions}," +
                 $"\"workers\":{r.Workers},\"shards\":{r.Shards},\"blockMB\":{a.Block},\"serial\":{(a.Serial ? "true" : "false")}" +
-                "}\n");
+                RulesJson(a, r) + "}\n");
         }
     }
 

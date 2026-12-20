@@ -414,6 +414,7 @@ internal sealed class Shard
             if (c.Old >= 0 && c.Old < _fo.Count) { var f = _fo[c.Old]; ov = oldRow.Slice(f.Start, f.Length); oq = f.Quoted; }
             if (c.New >= 0 && c.New < _fn.Count) { var f = _fn[c.New]; nv = newRow.Slice(f.Start, f.Length); nq = f.Quoted; }
             if (CsvBytes.ValueEquals(ov, oq, nv, nq)) continue;
+            if (c.Numeric && NumberEquals(ov, oq, nv, nq, sink)) continue;
             if (!any)
             {
                 any = true;
@@ -424,6 +425,22 @@ internal sealed class Shard
         }
         if (any) sink.ChangedRows++;
         else sink.SameRows++;
+    }
+
+    /// <summary>文字の違う値の組を、数として比べる。どちらかが数として読めなければ文字のまま（違う）とし、その数を数える。</summary>
+    private bool NumberEquals(scoped ReadOnlySpan<byte> ov, bool oq, scoped ReadOnlySpan<byte> nv, bool nq, DiffSink sink)
+    {
+        Span<byte> to = stackalloc byte[256], tn = stackalloc byte[256];
+        if (oq && ov.Length <= to.Length) ov = to[..CsvBytes.Unquote(ov, true, to)];
+        if (nq && nv.Length <= tn.Length) nv = tn[..CsvBytes.Unquote(nv, true, tn)];
+        if (!DecimalValue.TryParse(ov, out decimal a) || !DecimalValue.TryParse(nv, out decimal b))
+        {
+            sink.UnreadableNumbers++;
+            return false;
+        }
+        if (!DecimalValue.Near(a, b, _e.Tolerance)) return false;
+        sink.NearValues++;
+        return true;
     }
 
     /// <summary>書いた量が待ち行の 1.25 倍を超えたら、待っている行だけを新しい場所へ詰め直す。</summary>
@@ -575,4 +592,4 @@ internal sealed class Shard
 }
 
 /// <summary>比べる 1 列（旧の位置・新の位置。片方にしか無ければ -1）。</summary>
-internal readonly record struct CompareColumn(int Old, int New, byte[] NameUtf8);
+internal readonly record struct CompareColumn(int Old, int New, byte[] NameUtf8, bool Numeric = false);

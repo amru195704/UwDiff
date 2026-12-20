@@ -58,6 +58,8 @@ public sealed class TableDiffView : DockPanel, IResultView
         _all.IsVisible = _none.IsVisible = _apply.IsVisible = ApplyRunner != null;
         SetDock(bar, Dock.Top);
         Children.Add(bar);
+        SetDock(_rules, Dock.Top);
+        Children.Add(_rules);
         _list.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<DiffRow>((_, _) => new DiffRowView(this), supportsRecycling: true);
         _list.FontSize = 12;
         Texts();
@@ -66,6 +68,7 @@ public sealed class TableDiffView : DockPanel, IResultView
     }
 
     private bool _relabeling;
+    internal readonly TextBlock _rules = CompareRules.NoteBlock();
 
     /// <summary>文言を、いまの言語で入れ直す。</summary>
     private void Texts()
@@ -76,6 +79,7 @@ public sealed class TableDiffView : DockPanel, IResultView
         _kind.SelectedIndex = sel;
         _relabeling = false;
         _kindLabel.Text = Loc.T("Kind");
+        CompareRules.Note(_rules, _pkg);
         _search.PlaceholderText = Loc.T("SearchPlaceholder");
         _all.Content = Loc.T("TakeAll");
         _none.Content = Loc.T("TakeNone");
@@ -117,7 +121,7 @@ public sealed class TableDiffView : DockPanel, IResultView
         _head = DiffRowView.Layout(_header.Length, isHeader: true);
         _head.Margin = new Thickness(8, 0, 8, 2);
         SetDock(_head, Dock.Top);
-        Children.Insert(1, _head);
+        Children.Insert(2, _head);
         Children.Add(_list);
         // 反映できるのは CSV・TSV の照合（Excel のシート・順番を問わない比較は差分の一覧まで）
         _apply.IsEnabled = _pkg.Mode == "table" && !_header.Contains("シート");

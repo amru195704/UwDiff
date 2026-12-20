@@ -38,6 +38,7 @@ public sealed class TextDiffView : DockPanel, IResultView
     private readonly TextBlock _oldHead = new() { TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = FontWeight.SemiBold };
     private readonly TextBlock _newHead = new() { TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = FontWeight.SemiBold };
     private string? _error;
+    internal readonly TextBlock _rules = CompareRules.NoteBlock();
     private readonly ProgressBar _progress = new() { Minimum = 0, Maximum = 1, Height = 4, IsVisible = false };
     private LineCache? _old, _new;
     private DisplayFile? _oldFile, _newFile;
@@ -61,6 +62,8 @@ public sealed class TextDiffView : DockPanel, IResultView
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 6), Children = { _prev, _next, _foldBox, _summary } };
         SetDock(bar, Dock.Top);
         Children.Add(bar);
+        SetDock(_rules, Dock.Top);
+        Children.Add(_rules);
 
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("92,*,92,*"), Margin = new Thickness(8, 0, 8, 4) };
         head.Children.Add(Cell(_oldHead, 0, 2));
@@ -89,6 +92,7 @@ public sealed class TextDiffView : DockPanel, IResultView
     private void Texts()
     {
         _prev.Content = Loc.T("PrevChange");
+        CompareRules.Note(_rules, _pkg);
         _next.Content = Loc.T("NextChange");
         _foldBox.Content = Loc.T("ChangesOnly");
         ToolTip.SetTip(_prev, Loc.T("TipPrevChange"));

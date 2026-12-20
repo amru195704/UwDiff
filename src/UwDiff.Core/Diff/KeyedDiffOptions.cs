@@ -25,6 +25,12 @@ public sealed class KeyedDiffOptions
     /// <summary>キー列（1 列以上）。見出しの名前、または "#1" のような 1 始まりの列番号。複数なら組み合わせがキー。</summary>
     public required IReadOnlyList<string> KeyColumns { get; init; }
 
+    /// <summary>比べない列・比べる列・数として比べる列と許容差（既定は、キー以外の列を全部、文字のまま比べる）。</summary>
+    public ColumnRules Columns { get; init; } = new();
+
+    /// <summary>この表の見出しに無くても誤りにしない列の指定（Excel で、ほかのシートにはある列）。</summary>
+    public Func<string, bool>? KnownColumn { get; init; }
+
     /// <summary>文字コードを固定する（null なら自動判定）。</summary>
     public FileEncoding? OldEncoding { get; init; }
     public FileEncoding? NewEncoding { get; init; }

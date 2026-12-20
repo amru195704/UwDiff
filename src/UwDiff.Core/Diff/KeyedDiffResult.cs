@@ -31,6 +31,14 @@ public sealed class KeyedDiffResult
     public List<string> OldOnlyColumns { get; } = new();
     public List<string> NewOnlyColumns { get; } = new();
 
+    /// <summary>比べなかった列（-ignore・-only で外した列。キー列は入らない）と、数として比べた列。</summary>
+    public List<string> IgnoredColumns { get; } = new();
+    public List<string> NumericColumns { get; } = new();
+    /// <summary>文字は違うが、数として差が許容差の中だったので同じとみなした値の組の数。</summary>
+    public long NearValues { get; set; }
+    /// <summary>数として比べる列で、数として読めず文字のまま比べた値の組の数（文字が同じ組は数えない）。</summary>
+    public long UnreadableNumbers { get; set; }
+
     public long OldBytes { get; set; }
     public long NewBytes { get; set; }
 

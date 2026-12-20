@@ -33,12 +33,18 @@ public static class Program
           -b                   空白の量の違いを無視する（続いた空白を 1 つとみなし、行頭・行末の空白は無視）
           -w                   空白・タブをすべて無視する
           -i                   英字の大文字・小文字を区別しない
+          -ignore-re 式        行の中で、正規表現に合う部分を比べない（例 '\d\d:\d\d:\d\d'。何回でも書ける。差分には元の文を出す）
           -strict-eol          改行コード（\r\n と \n）の違いも違いとみなす（既定は無視）
 
         表の比較:
           -key 列名            キー列（見出しの名前か #1 のような列番号）。複数は -key A,B か -key A -key B
           -d 区切り            auto・,・tab（既定 auto: .tsv・.tab はタブ、.csv はカンマ、ほかは見出しの行から）
           -quote on|off        引用符（"）を CSV の決まりどおり扱うか（既定 on。引用符を使わない TSV は off）
+          -ignore 列名         比べない列（例 -ignore 更新日時,連番。#3 のような列番号でもよい。何回でも書ける）
+          -only 列名           この列だけを比べる（-ignore とは一緒に使えない）
+          -num 列名            数として比べる列（1.0 と 1.00 を同じとみなす。読めない値は文字のまま比べ、その数を出す）
+          -tol 差              -num の列で、この差までは同じとみなす（例 0.001。既定 0。10 進のまま計算する）
+                               比べなかった列・式・許容差は、要約に必ず出す
           -mem 大きさ          待ち行に使うメモリの上限（例 4GB・512MB。既定は実メモリの 4 割）。超えた分は一時ファイルへ
           -nodup               キーの重複を数えない
           （試験用: -block MB・-workers N・-shards N・-serial・-parseonly）
@@ -162,6 +168,7 @@ public static class Program
     private static int Dispatch(CliArgs a)
     {
         bool dirs = Directory.Exists(a.Positional[0]) && Directory.Exists(a.Positional[1]);
+        a.CheckRules(dirs);
         if (dirs) return FolderCommand.Run(a);
         if (Directory.Exists(a.Positional[0]) || Directory.Exists(a.Positional[1]))
             throw new ArgumentException("ファイルとフォルダは比べられません（両方ファイルか、両方フォルダにしてください）");
@@ -287,6 +294,11 @@ public sealed class CliArgs
     public readonly List<string> Keys = new();
     public readonly List<string> IgnoreFiles = new();
     public readonly Program.FormatOptions Format = new();
+    /// <summary>表: 比べない列・比べる列だけ・数として比べる列（-ignore・-only・-num）と許容差（-tol）。</summary>
+    public readonly List<string> IgnoreColumns = new(), OnlyColumns = new(), NumericColumns = new();
+    public decimal? Tolerance;
+    /// <summary>テキスト: 比べない部分の式（-ignore-re）。</summary>
+    public readonly List<string> IgnoreParts = new();
     public string? OutPath, JsonPath, TempDir, DetailDir, Include, Exclude;
     public int Block = 32, Workers, Shards, Context = 3;
     public long Mem;
@@ -309,11 +321,38 @@ public sealed class CliArgs
         IgnoreAllSpace = IgnoreAllSpace,
         IgnoreCase = IgnoreCase,
         StrictEol = StrictEol,
+        IgnoreColumns = new List<string>(IgnoreColumns),
+        OnlyColumns = new List<string>(OnlyColumns),
+        NumericColumns = new List<string>(NumericColumns),
+        Tolerance = ToleranceText,
+        IgnoreParts = new List<string>(IgnoreParts),
         Delimiter = Format.Delimiter switch { null => null, (byte)'\t' => "tab", byte d => ((char)d).ToString() },
         Quotes = Format.Quotes,
         OldEncoding = Format.OldEncoding?.ToString(),
         NewEncoding = Format.NewEncoding?.ToString(),
     };
+
+    /// <summary>許容差を書いたままに近い形で（無ければ null）。</summary>
+    public string? ToleranceText => Tolerance?.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>比べない列・部分と許容差を、使えない比べ方で付けていないか。黙って無視すると「比べた」と誤解するので断る。</summary>
+    internal void CheckRules(bool folders)
+    {
+        string? table = IgnoreColumns.Count > 0 ? "-ignore" : OnlyColumns.Count > 0 ? "-only" : NumericColumns.Count > 0 ? "-num" : Tolerance != null ? "-tol" : null;
+        if (folders && (table ?? (IgnoreParts.Count > 0 ? "-ignore-re" : null)) is { } option)
+            throw new ArgumentException($"{option} は、フォルダどうしの比較では使えません（ファイルを 1 組ずつ比べてください）");
+        if (table != null && (Keys.Count == 0 || Unordered)) throw new ArgumentException($"{table} は、表の比較（-key 列名）で使います");
+        if (IgnoreParts.Count > 0 && (Keys.Count > 0 || Unordered)) throw new ArgumentException("-ignore-re は、テキストの比較だけで使います（表の列を比べないときは -ignore 列名）");
+        if (Tolerance != null && NumericColumns.Count == 0) throw new ArgumentException("-tol は、数として比べる列（-num 列名）と一緒に使います");
+    }
+
+    private static string[] Names(string list, string option) =>
+        list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) is { Length: > 0 } names ? names
+            : throw new ArgumentException($"{option} の後に列の名前が要ります");
+
+    private static decimal ParseTolerance(string s) =>
+        Diff.DecimalValue.TryParse(System.Text.Encoding.UTF8.GetBytes(s), out decimal t) && t >= 0 ? t
+            : throw new ArgumentException("-tol は 0 以上の数で書いてください（例 0.001）: " + s);
 
     public static CliArgs Parse(string[] args)
     {
@@ -327,6 +366,11 @@ public sealed class CliArgs
             switch (a)
             {
                 case "-key": c.Keys.AddRange(Next().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)); break;
+                case "-ignore": c.IgnoreColumns.AddRange(Names(Next(), a)); break;
+                case "-only": c.OnlyColumns.AddRange(Names(Next(), a)); break;
+                case "-num": c.NumericColumns.AddRange(Names(Next(), a)); break;
+                case "-tol": c.Tolerance = ParseTolerance(Next()); break;
+                case "-ignore-re": c.IgnoreParts.Add(Next()); break;
                 case "-o": c.OutPath = Next(); break;
                 case "-json": c.JsonPath = Next(); break;
                 case "-mem": c.Mem = Program.ParseSize(Next()); break;

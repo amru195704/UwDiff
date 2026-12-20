@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Text;
+using System.Text.RegularExpressions;
 
 namespace UwDiff.Core.Text;
 
@@ -14,6 +16,25 @@ public sealed class LineCompare
     /// <summary>ASCII の大文字・小文字を区別しない。</summary>
     public bool IgnoreCase { get; init; }
 
+    /// <summary>比べない部分（正規表現。合った所を、比べるときだけ無いものとみなす。差分には元の文を出す）。行ごとに当てる。</summary>
+    public IReadOnlyList<Regex> IgnoreParts { get; init; } = [];
+
+    /// <summary>行の文字コード（式を当てるために文字に直すとき）。</summary>
+    internal Encoding LineEncoding { get; init; } = StrictUtf8;
+
+    private static readonly Encoding StrictUtf8 = new UTF8Encoding(false, throwOnInvalidBytes: true);
+
+    /// <summary>1 行に 1 つの式を当てる時間の上限（終わらない式で止まらないように）。</summary>
+    public static readonly TimeSpan PartTimeout = TimeSpan.FromSeconds(5);
+
+    /// <summary>比べない部分の式を作る。式の誤りは ArgumentException。</summary>
+    public static Regex Part(string pattern)
+    {
+        if (pattern.Length == 0) throw new ArgumentException("-ignore-re の式が空です");
+        try { return new Regex(pattern, RegexOptions.CultureInvariant, PartTimeout); }
+        catch (ArgumentException ex) { throw new ArgumentException($"-ignore-re の式を読めません: {pattern}（{ex.Message}）"); }
+    }
+
     /// <summary>
     /// 行が CP932 のバイト列のまま（UTF-8 に直さずに比べる）か。CP932 の 2 バイト目は 0x40〜0x7E にもなり、
     /// 英字の A〜Z（0x41〜0x5A）と重なるので、大文字・小文字をそろえるときに 2 バイト目を変えてはいけない
@@ -22,18 +43,23 @@ public sealed class LineCompare
     internal bool Cp932 { get; init; }
 
     /// <summary>行の文字コードに合わせた写し（CP932 のまま比べるときは Cp932 を立てる）。</summary>
-    internal LineCompare For(bool cp932) => cp932 == Cp932 ? this : new LineCompare
+    internal LineCompare For(bool cp932, Encoding? encoding = null) => cp932 == Cp932 && IgnoreParts.Count == 0 ? this : new LineCompare
     {
+        IgnoreParts = IgnoreParts,
+        LineEncoding = encoding == null ? StrictUtf8 : Encoding.GetEncoding(encoding.CodePage, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback),
         IgnoreEol = IgnoreEol, IgnoreSpaceChange = IgnoreSpaceChange, IgnoreAllSpace = IgnoreAllSpace, IgnoreCase = IgnoreCase, Cp932 = cp932,
     };
 
-    internal bool Plain => !IgnoreSpaceChange && !IgnoreAllSpace && !IgnoreCase;
+    internal bool Plain => !IgnoreSpaceChange && !IgnoreAllSpace && !IgnoreCase && IgnoreParts.Count == 0;
+    private bool KeepsBytes => !IgnoreSpaceChange && !IgnoreAllSpace && !IgnoreCase;
 
     /// <summary>比べる中身（改行を除いた行から、無視する部分を除いたもの）。Plain なら tmp を使わない。</summary>
     internal ReadOnlySpan<byte> Normalize(ReadOnlySpan<byte> line, ref byte[] tmp)
     {
         if (IgnoreEol && line.Length > 0 && line[^1] == (byte)'\r') line = line[..^1];
         if (Plain) return line;
+        if (IgnoreParts.Count > 0) line = RemoveParts(line);
+        if (KeepsBytes) return line;
         if (tmp.Length < line.Length) tmp = new byte[line.Length * 2];
         int o = 0;
         bool space = false;
@@ -62,6 +88,53 @@ public sealed class LineCompare
             tmp[o++] = b;
         }
         return tmp.AsSpan(0, o);
+    }
+
+    /// <summary>
+    /// 式に合う所を除いた行。文字に直して式を当て、合った範囲を元のバイト列から切り取る（直した文字をバイトに戻して比べると、
+    /// 別のバイト列が同じになることがあるため）。文字コードとして読めない行は、1 バイトを 1 文字とみなして当てる。
+    /// 式が複数なら、書いた順に 1 つずつ（前の式で除いた後の行に次の式を当てる）。
+    /// </summary>
+    private ReadOnlySpan<byte> RemoveParts(ReadOnlySpan<byte> line)
+    {
+        foreach (Regex part in IgnoreParts)
+        {
+            if (line.Length == 0) return line;
+            Encoding enc = LineEncoding;
+            string text;
+            try { text = enc.GetString(line); }
+            catch (DecoderFallbackException) { enc = Encoding.Latin1; text = enc.GetString(line); }
+            byte[]? kept = null;
+            int length = 0, from = 0, fromByte = 0;
+            try
+            {
+                for (Match m = part.Match(text); m.Success; m = m.NextMatch())
+                {
+                    if (m.Length == 0) continue;
+                    int start, end;
+                    try
+                    {
+                        start = fromByte + enc.GetByteCount(text.AsSpan(from, m.Index - from));
+                        end = start + enc.GetByteCount(text.AsSpan(m.Index, m.Length));
+                    }
+                    catch (EncoderFallbackException) { continue; }   // サロゲートの片方だけに合った: 切り取れないので残す
+                    kept ??= new byte[line.Length];
+                    line[fromByte..start].CopyTo(kept.AsSpan(length));
+                    length += start - fromByte;
+                    from = m.Index + m.Length;
+                    fromByte = end;
+                }
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                throw new InvalidDataException($"-ignore-re の式を当てるのに時間がかかりすぎる行があります（{PartTimeout.TotalSeconds:F0} 秒で止めました）。式を見直してください: {part}");
+            }
+            if (kept == null) continue;
+            line[fromByte..].CopyTo(kept.AsSpan(length));
+            length += line.Length - fromByte;
+            line = kept.AsSpan(0, length);
+        }
+        return line;
     }
 }
 

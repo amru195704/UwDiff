@@ -26,6 +26,8 @@ public sealed class MainWindow : Window
     internal readonly Button _compare = new() { Classes = { "accent" }, Padding = new Thickness(18, 5) };
     internal readonly TabControl _tabs = new();
     internal readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 4) };
+    /// <summary>比べない列・数として比べる列・比べない部分（v3.1.0）。</summary>
+    internal readonly CompareRules _rules;
     private readonly ProgressBar _progress = new() { Minimum = 0, Maximum = 1, Height = 4, IsVisible = false };
     private readonly NativeMenuBar _menuBar = new();
     internal readonly ComboBox _lang = new() { ItemsSource = new[] { "日本語", "English" }, Width = 120 };
@@ -78,6 +80,9 @@ public sealed class MainWindow : Window
         }
         ToolTip.SetShowOnDisabled(_include, true);
         ToolTip.SetShowOnDisabled(_exclude, true);
+        _rules = new CompareRules(() => (_old.Text, _new.Text), (s, err) => Status(s, err));
+        _key.TextChanged += (_, _) => UpdateFolderMode();
+        _unordered.IsCheckedChanged += (_, _) => UpdateFolderMode();
         _old.TextChanged += (_, _) => UpdateFolderMode();
         _new.TextChanged += (_, _) => UpdateFolderMode();
         var opts = new WrapPanel { Margin = new Thickness(8, 4), Orientation = Orientation.Horizontal };
@@ -93,7 +98,7 @@ public sealed class MainWindow : Window
         BuildSupportBar();
 
         // Windows・Linux は窓の上にメニュー（mac は NativeMenuBar が隠れ、メニューバーに出る）
-        var top = new StackPanel { Children = { _menuBar, _supportBar, paths, opts, _progress } };
+        var top = new StackPanel { Children = { _menuBar, _supportBar, paths, opts, _rules, _progress } };
         var root = new DockPanel();
         DockPanel.SetDock(top, Dock.Top);
         DockPanel.SetDock(_status, Dock.Bottom);
@@ -264,6 +269,7 @@ public sealed class MainWindow : Window
         _i.Content = Loc.T("IgnoreCase");
         _unordered.Content = Loc.T("Unordered");
         _compare.Content = Loc.T("Compare");
+        _rules.Texts();
         ToolTip.SetTip(_old, Loc.T("TipOld"));
         ToolTip.SetTip(_new, Loc.T("TipNew"));
         ToolTip.SetTip(_key, Loc.T("TipKey"));
@@ -465,6 +471,8 @@ public sealed class MainWindow : Window
         bool on = FolderMode;
         _include.IsEnabled = _exclude.IsEnabled = on;
         _includeLabel.Opacity = _excludeLabel.Opacity = on ? 1 : 0.45;
+        bool keyed = !string.IsNullOrWhiteSpace(_key.Text), unordered = _unordered.IsChecked == true;
+        _rules.Update(table: keyed && !unordered && !on, text: !keyed && !unordered && !on);
         ToolTip.SetTip(_include, Loc.T(on ? "TipInclude" : "TipFolderOnly"));
         ToolTip.SetTip(_exclude, Loc.T(on ? "TipExclude" : "TipFolderOnly"));
     }
@@ -478,6 +486,7 @@ public sealed class MainWindow : Window
         if (_w.IsChecked == true) args.Add("-w");
         if (_i.IsChecked == true) args.Add("-i");
         if (_unordered.IsChecked == true) args.Add("-unordered");
+        args.AddRange(_rules.Options());
         if (FolderMode)
         {
             if (!string.IsNullOrWhiteSpace(_include.Text)) { args.Add("-include"); args.Add(_include.Text.Trim()); }
@@ -556,6 +565,7 @@ public sealed class MainWindow : Window
             _w.IsChecked = pkg.IgnoreAllSpace;
             _i.IsChecked = pkg.IgnoreCase;
             _unordered.IsChecked = pkg.Mode == "unordered";
+            _rules.Set(pkg);
         }
         // CLI の要約は日本語。英語の画面では、開いたことだけを知らせる（中身の要約は各タブが英語で出す）
         Status(Loc.Ja ? string.Join("\n", pkg.Summary.Take(4)) : Loc.F("ResultOpened", title));

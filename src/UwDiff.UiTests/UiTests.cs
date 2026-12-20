@@ -243,7 +243,7 @@ public class UiTests
     }
 
     /// <summary>反映（apply）は UwVCmp の機能なので、UwDiff の画面の例に出さない。</summary>
-    [Fact]
+    [AvaloniaFact]
     public void コマンドラインの例に反映を出さない()
     {
         try { foreach (bool ja in new[] { true, false }) { Loc.Set(ja); Assert.DoesNotContain("apply", Loc.T("CmdHelp")); } }

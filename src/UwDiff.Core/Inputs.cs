@@ -65,7 +65,19 @@ public sealed class InputFile
         if (!fi.Exists) throw new FileNotFoundException("ファイルが見つかりません", path);
         OfficeKind office = OfficeText.Check(path);   // 読めない Word・Excel・PDF は OfficeRejectedException
         CompressedKind comp = office == OfficeKind.None ? CompressedFormats.Sniff(path) : CompressedKind.None;
+        if (CompressedFormats.IsSingleStream(comp) && !FormatReaders.CanReadCompressed)
+            throw Unavailable(path, comp);
         return new InputFile { Path = path, Compression = comp, Office = office, Length = fi.Length };
+    }
+
+    static InputFile() => FormatReaders.UnavailableText = (name, format, japanese) => japanese
+        ? $"{name}（{format}）は、このアプリでは比べられません。この形式は UwVCmp（追加機能）の機能です"
+        : $"This app cannot compare {name} ({format}); this format is an add-on feature of UwVCmp";
+
+    private static OfficeRejectedException Unavailable(string path, CompressedKind kind)
+    {
+        string name = System.IO.Path.GetFileName(path), format = CompressedFormats.Name(kind);
+        return new OfficeRejectedException(FormatReaders.UnavailableText(name, format, true), FormatReaders.UnavailableText(name, format, false));
     }
 
     /// <summary>中身（展開したもの）を先頭から読むストリーム。Word・Excel・PDF には使わない。</summary>

@@ -176,14 +176,15 @@ public static class SmallFile
     /// JSON の設定・記録を書く（<see cref="WriteText"/> と同じ書き方）。今あるファイルが読めるが JSON として壊れているときは、
     /// 書く前に同じフォルダの <c>&lt;名前&gt;.corrupt-&lt;日時&gt;</c> へ写して残す（元のバイトのまま）。写した道を返す（写さなければ null）。
     /// <para>
-    /// 前は、壊れた設定を読めずに既定で動き、次の保存で既定が元のファイルを上書きして、設定が黙って消えた（外部からの指摘）。
-    /// 読めない物（権限など）は今までどおり書かない。UwView の SmallFile.WriteJson と同じ作り。
-    /// </para>
-    /// <para>
-    /// JSON としては読めるが中身が読めなかった物（型が違う・<c>null</c>・形が違う）も残すように、読み込みに失敗したら
-    /// <see cref="MarkUnloadable"/> を呼んでおく（または <paramref name="keepAnyway"/> を true に）。印は書けたら消える。
+    /// 前は、壊れた設定を読めずに既定で動き、次の保存で既定が元のファイルを上書きして、履歴・お気に入り・キー割り当てなどが黙って消えた
+    /// （外部からの指摘・指示-20261210-32）。読めない物（権限など）は今までどおり書かない。全部の Uw の製品がこの書き方にそろえる。
     /// </para>
     /// </summary>
+    /// <para>
+    /// JSON としては読めるが中身が読めなかった物（型が違う・<c>null</c>・形が違う）も残すように、読み込みに失敗したら
+    /// <see cref="MarkUnloadable"/> を呼んでおく（または <paramref name="keepAnyway"/> を true に）。印のあるファイルは、JSON として読めても写して残す
+    /// （GeoApl開発課の UwGCnv -33 の気づき・指示-20261211-10）。印は書けたら消える。
+    /// </para>
     public static string? WriteJson(string path, string json, int maxBytes = DefaultMaxBytes, bool keepAnyway = false)
     {
         string key = UnloadableKey(path);
@@ -216,7 +217,7 @@ public static class SmallFile
     /// <summary><see cref="MarkUnloadable"/> の印があるか（試験用）。</summary>
     public static bool IsMarkedUnloadable(string path) => s_unloadable.ContainsKey(UnloadableKey(path));
 
-    /// <summary>壊れた JSON を写して残したときに呼ぶ（元の道・写した道）。呼ぶスレッドは決まらない。</summary>
+    /// <summary>壊れた JSON を写して残したときに呼ぶ（元の道・写した道）。画面が知らせを出す。呼ぶスレッドは決まらない。</summary>
     public static event Action<string, string>? CorruptKept;
 
     /// <summary>今あるファイルが読めるが JSON として壊れていれば、<c>.corrupt-&lt;日時&gt;</c> へ写して、その道を返す。</summary>

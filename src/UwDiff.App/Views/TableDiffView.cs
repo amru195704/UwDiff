@@ -55,6 +55,7 @@ public sealed class TableDiffView : DockPanel, IResultView
         _kind.SelectionChanged += (_, _) => { if (!_relabeling) Filter(); };
         _search.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) Filter(); };
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 6), Children = { _kindLabel, _kind, _search, _all, _none, _apply, _summary } };
+        _all.IsVisible = _none.IsVisible = _apply.IsVisible = ApplyRunner != null;
         SetDock(bar, Dock.Top);
         Children.Add(bar);
         _list.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<DiffRow>((_, _) => new DiffRowView(this), supportsRecycling: true);
@@ -183,12 +184,19 @@ public sealed class TableDiffView : DockPanel, IResultView
         if (_index == null) return;
         int a = 0, d = 0, c = 0;
         foreach (string k in _index.Kinds) { if (k == "追加") a++; else if (k == "削除") d++; else if (k == "変更") c++; }
-        _summary.Text = Loc.F("TableSummary", a, d, c, _visible.Length, _taken.Count(x => x));
+        _summary.Text = ApplyRunner == null ? Loc.F("TableSummaryOnly", a, d, c, _visible.Length) : Loc.F("TableSummary", a, d, c, _visible.Length, _taken.Count(x => x));
     }
 
-    /// <summary>採った行だけの差分を書き、uvd apply で旧に反映した新しいファイルを書き出す。</summary>
+    /// <summary>反映の前に、使えるかを確かめる（使えなければその理由。null なら使える）。</summary>
+    internal static Func<string?> ApplyCheck { get; set; } = () => null;
+
+    /// <summary>反映のコマンドの動かし方（引数は <c>apply 旧 新 差分 …</c>）。null なら反映は無く、採る・外すの欄も出さない。</summary>
+    internal static Func<string[], Task<UvdRunner.Outcome>>? ApplyRunner { get; set; }
+
+    /// <summary>採った行だけの差分を書き、<see cref="ApplyRunner"/> で旧に反映した新しいファイルを書き出す。</summary>
     private async Task ApplyAsync()
     {
+        if (ApplyCheck() is { } why) { _status(Loc.F("ApplyFailed", why), true); return; }
         if (_index == null || TopLevel.GetTopLevel(this) is not { } top) return;
         string ext = Path.GetExtension(_pkg.Old);
         IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
@@ -203,7 +211,7 @@ public sealed class TableDiffView : DockPanel, IResultView
     /// <summary>採った行だけで反映して outPath に書く（保存先を選んだ後。試験からも呼ぶ）。</summary>
     internal async Task<UvdRunner.Outcome> ApplyToAsync(string outPath)
     {
-        if (_index == null) return new UvdRunner.Outcome(2, "", "差分を読み終えていません");
+        if (_index == null || ApplyRunner == null) return new UvdRunner.Outcome(2, "", "差分を読み終えていません");
         CsvRowIndex index = _index;
         string sel = Path.Combine(Path.GetDirectoryName(_pkg.ResultFile!)!, "selected.csv");
         await Task.Run(() =>
@@ -233,7 +241,7 @@ public sealed class TableDiffView : DockPanel, IResultView
         if (!_pkg.Quotes) { args.Add("-quote"); args.Add("off"); }
         if (_pkg.OldEncoding != null) { args.Add("-enc-old"); args.Add(_pkg.OldEncoding); }
         if (_pkg.NewEncoding != null) { args.Add("-enc-new"); args.Add(_pkg.NewEncoding); }
-        UvdRunner.Outcome o = await UvdRunner.RunAsync(args.ToArray(), null);
+        UvdRunner.Outcome o = await ApplyRunner!(args.ToArray());
         string msg = (o.Output + "\n" + o.Error).Trim();
         _status(o.ExitCode == 0 ? Loc.F("Applied", outPath) : o.ExitCode == 1 ? Loc.F("AppliedPartly", outPath, msg) : Loc.F("ApplyFailed", msg), o.ExitCode == 2);
         return o;
@@ -259,6 +267,7 @@ public sealed class TableDiffView : DockPanel, IResultView
             int n = Math.Max(5, owner._header.Length);
             ColumnDefinitions = Columns(n);
             Height = 22;
+            _check.IsVisible = ApplyRunner != null;
             Children.Add(_check);
             for (int i = 0; i < n; i++)
             {
@@ -273,7 +282,7 @@ public sealed class TableDiffView : DockPanel, IResultView
         /// <summary>列の幅: 採る 40・区分 80（英語の Changed・Deleted が切れない幅）・（シート・キー…）140・列 120・旧値と新値は残りを半分ずつ。</summary>
         private static ColumnDefinitions Columns(int n)
         {
-            var parts = new List<string> { "40", "80" };
+            var parts = new List<string> { ApplyRunner == null ? "0" : "40", "80" };
             for (int i = 1; i < n - 3; i++) parts.Add("140");
             parts.AddRange(new[] { "120", "*", "*" });
             return new ColumnDefinitions(string.Join(",", parts));
@@ -282,7 +291,7 @@ public sealed class TableDiffView : DockPanel, IResultView
         public static Grid Layout(int n, bool isHeader)
         {
             var g = new Grid { ColumnDefinitions = Columns(Math.Max(5, n)) };
-            g.Children.Add(new TextBlock { Text = isHeader ? Loc.T("Take") : "" });
+            g.Children.Add(new TextBlock { Text = isHeader ? Loc.T("Take") : "", IsVisible = ApplyRunner != null });
             for (int i = 0; i < Math.Max(5, n); i++)
             {
                 var t = new TextBlock { FontWeight = FontWeight.SemiBold, Margin = new Thickness(4, 0), TextTrimming = TextTrimming.CharacterEllipsis };

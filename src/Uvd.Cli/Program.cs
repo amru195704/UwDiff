@@ -13,10 +13,9 @@ public static class Program
     internal const string Usage = """
         使い方:
           uvd 旧 新 [-o 差分]                         テキストの比較（行の並びを保つ。unified diff）
-          uvd 旧 新 -key 列名 [-o 差分.csv]           表（CSV・TSV・Excel）をキー列で照合する
+          uvd 旧 新 -key 列名 [-o 差分.csv]           表（CSV・TSV）をキー列で照合する
           uvd 旧 新 -unordered [-o 差分.csv]          行の順番を問わずに比べる（同じ行の数まで）
           uvd 旧フォルダ 新フォルダ [-o 一覧.csv]      フォルダどうしを比べる（ファイル名で対応付け）
-          uvd apply 旧 新 差分.csv -o 結果             表の差分（採る行だけ残したもの）を旧に反映する
           uvd -open                                   画面（UwDiff）を開く
           uvd --version                               版数
 
@@ -28,8 +27,6 @@ public static class Program
           -tmp フォルダ        一時ファイルの置き場所（既定は OS の一時フォルダ）
           -q                   進み具合を出さない
           -open                結果を画面（UwDiff）で開く（画面はもう一度比べない）
-          圧縮（gz・bz2・xz・lzma・zst・lz4・br）は中身を、Word（.docx）・PDF は取り出した文字を、Excel（.xlsx）は
-          -key があればシートごとの表、無ければ取り出した文字を比べる。
 
         テキストの比較:
           -U 行数              前後の文脈の行数（既定 3）
@@ -44,7 +41,6 @@ public static class Program
           -quote on|off        引用符（"）を CSV の決まりどおり扱うか（既定 on。引用符を使わない TSV は off）
           -mem 大きさ          待ち行に使うメモリの上限（例 4GB・512MB。既定は実メモリの 4 割）。超えた分は一時ファイルへ
           -nodup               キーの重複を数えない
-          -raw                 Excel のセルを表示の形でなく元の値で比べる
           （試験用: -block MB・-workers N・-shards N・-serial・-parseonly）
 
         フォルダの比較:
@@ -55,10 +51,6 @@ public static class Program
                                / が無ければどの深さの名前にも当たる・末尾 / はフォルダだけ・! で取り消し
           --ignore-file ファイル  除外の規則をファイルから足す（何回でも。.gitignore と同じ書き方。uvf と同じ）
           -detail フォルダ     中身が違うファイルの差分を 1 本ずつ書く（テキストは .diff、-key があれば表の .csv）
-
-        反映のオプション:
-          -o 結果              書き出し先（旧の文字コード・BOM・区切り・改行・引用符を保つ）
-          -enc・-enc-old・-enc-new・-d・-quote は表の比較と同じ
 
         詳しい使い方: https://uvp.y42u.net/uwdiff-manual/
         """;
@@ -96,7 +88,7 @@ public static class Program
     {
         try
         {
-            if (args.Length > 0 && args[0] == "apply") return Apply.Run(args[1..]);
+            if (args.Length > 0 && args[0] == "apply") throw new NotSupportedException("反映（apply）は、このコマンドには入っていません。UwVCmp（追加機能）の機能です");
             if (args.Length == 1 && args[0] is "--version" or "-version")
             {
                 Console.WriteLine($"uvd (UwDiff) {Version} (build {BuildNumber})");

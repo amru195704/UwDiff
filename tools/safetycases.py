@@ -1,9 +1,10 @@
 # > パス: tools/safetycases.py
 # UwDiff: 元のファイルを壊さないか・レビューで見つかった不具合が戻っていないかを確かめる。
-#   - 書き出し先（-o・-json・apply の -o）が入力と同じファイルなら断り、入力は元のまま（名前どおり・シンボリックリンク経由・ハードリンク）
+#   - 書き出し先（-o・-json）が入力と同じファイルなら断り、入力は元のまま（名前どおり・シンボリックリンク経由・ハードリンク）
 #   - 書き出しに失敗しても、書き出し先の元の中身は残る（一時ファイルに書いてから入れ替える）。一時ファイルも残らない
 #   - CP932 のまま -i で比べても、2 バイト文字の 2 バイト目を変えない（「、」0x8141 と「∥」0x8161 は違う）
 #   - 最後の同じ行に改行が無いとき、文脈の行にも「改行なし」を付ける（patch で新に戻る）
+# 反映（apply）の -o は、反映できるコマンドを環境変数 APPLY_BIN に渡したときだけ試す。
 # 使い方: python3 -I tools/safetycases.py <uvd の実行ファイル> <作業フォルダ>
 import os, shutil, subprocess, sys
 
@@ -13,6 +14,7 @@ CHECK = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'testdata', 'ch
 shutil.rmtree(WORK, ignore_errors=True)
 os.makedirs(WORK)
 results = []
+CAN_APPLY = bool(os.environ.get('APPLY_BIN'))
 
 def p(name): return os.path.join(WORK, name)
 def write(name, data): open(p(name), 'wb').write(data if isinstance(data, bytes) else data.encode('utf-8')); return p(name)
@@ -41,8 +43,8 @@ refused('テキストの -o が旧と同じ名前', [p('old.txt'), p('new.txt'),
 refused('テキストの -o が新と同じ名前', [p('old.txt'), p('new.txt'), '-o', p('new.txt')], {'new.txt': NEW_T})
 refused('表の -o が旧と同じ名前', [p('old.csv'), p('new.csv'), '-key', 'id', '-o', p('old.csv')], {'old.csv': OLD_C})
 refused('-json が旧と同じ名前', [p('old.txt'), p('new.txt'), '-json', p('old.txt')], {'old.txt': OLD_T})
-refused('apply の -o が旧と同じ名前', ['apply', p('old.csv'), p('new.csv'), p('diff.csv'), '-o', p('old.csv')], {'old.csv': OLD_C})
-refused('apply の -o が差分と同じ名前', ['apply', p('old.csv'), p('new.csv'), p('diff.csv'), '-o', p('diff.csv')], {'old.csv': OLD_C})
+if CAN_APPLY: refused('apply の -o が旧と同じ名前', ['apply', p('old.csv'), p('new.csv'), p('diff.csv'), '-o', p('old.csv')], {'old.csv': OLD_C})
+if CAN_APPLY: refused('apply の -o が差分と同じ名前', ['apply', p('old.csv'), p('new.csv'), p('diff.csv'), '-o', p('diff.csv')], {'old.csv': OLD_C})
 # 同じファイルを別の書き方で（./ や .. を混ぜる）
 refused('テキストの -o が旧と同じ（書き方が違う）', [p('old.txt'), p('new.txt'), '-o', os.path.join(WORK, '.', 'x', '..', 'old.txt')], {'old.txt': OLD_T})
 
@@ -56,7 +58,7 @@ try:
 except (OSError, NotImplementedError):
     can_link = False
 if can_link:
-    refused('apply の -o が旧へのシンボリックリンク', ['apply', p('old.csv'), p('new.csv'), p('diff.csv'), '-o', p('link_old.csv')], {'old.csv': OLD_C})
+    if CAN_APPLY: refused('apply の -o が旧へのシンボリックリンク', ['apply', p('old.csv'), p('new.csv'), p('diff.csv'), '-o', p('link_old.csv')], {'old.csv': OLD_C})
     refused('テキストの -o が旧へのシンボリックリンク', [p('old.txt'), p('new.txt'), '-o', p('link_old.txt')], {'old.txt': OLD_T})
     refused('表の -o が途中のフォルダのリンク経由で旧', [p('old.csv'), p('new.csv'), '-key', 'id', '-o', p('real_dir/up/old.csv')], {'old.csv': OLD_C})
 else:

@@ -1,9 +1,10 @@
 # > パス: tools/edgecases.py
-# UwDiff: 照合エンジンと反映（uvd apply）の「危ないところ」を小さいデータで確かめる。
+# UwDiff: 照合エンジンの「危ないところ」を小さいデータで確かめる。
 #   段階 0: 引用符の中の改行・キーの重複・旧と新で文字コードが違う・列の並びが違う・BOM・CRLF と LF の混在・引用符つきのキー。
 #   段階 1: EUC-JP・UTF-16（BOM あり・なし、LE・BE）と旧新の文字コード違い・TSV（引用符あり・なし）と CSV 対 TSV・
 #           複数列のキー・旧だけ／新だけの列・待ち行の一時ファイルへの逃がし（-mem を小さく）・
 #           反映（採る差分だけを旧に当てる。文字コード・BOM・改行・区切り・行の順番を保つか）。
+# 反映は、反映できるコマンドを環境変数 APPLY_BIN に渡したときだけ試す（uvd には反映が入っていない）。
 # 使い方: python3 -I tools/edgecases.py <uvd の実行ファイル> <作業フォルダ> [行数=3000] [uvd に足すオプション...]
 #   例: ... 300000 -block 1   （塊を 1MB にして、塊の境目をまたぐ行・引用符の中の改行を多く作る）
 # 正解は Python の csv で作る（キーが重複している値は、組み合わせ方が決まらないので比べる対象から外し、重複の数だけ確かめる）。
@@ -12,6 +13,7 @@ import csv, io, json, os, random, subprocess, sys
 UVD, WORK = sys.argv[1], sys.argv[2]
 NROWS = int(sys.argv[3]) if len(sys.argv) > 3 else 3000
 EXTRA = sys.argv[4:]
+APPLY_BIN = os.environ.get('APPLY_BIN')
 os.makedirs(WORK, exist_ok=True)
 random.seed(20261023)
 
@@ -126,7 +128,7 @@ def check_apply(name, op, np_, diff, oh, orows, nh, nrows, keys, oenc, odelim, p
         with open(sp, 'w', encoding='utf-8', newline='') as f:
             w = csv.writer(f, lineterminator='\n'); w.writerow(dh); w.writerows(sel)
         out = os.path.join(WORK, f'{name}_applied_{frac}' + os.path.splitext(op)[1])
-        p = subprocess.run([UVD, 'apply', op, np_, sp, '-o', out, '-q'] + args, capture_output=True, text=True)
+        p = subprocess.run([APPLY_BIN, 'apply', op, np_, sp, '-o', out, '-q'] + args, capture_output=True, text=True)
         # 終了コード 1 は「反映しなかったものがある」。旧に無い列（新だけの列）への変更だけなら正しい動き
         only_unknown_cols = p.returncode == 1 and '旧値が違う 0・文字コードで書けない 0・キーが見つからない 0・' in p.stdout
         if p.returncode != 0 and not only_unknown_cols:
@@ -197,7 +199,7 @@ def run_case(name, oh, orows, nh, nrows, oenc, nenc, keys=('点名',), args=(), 
     if not ok:
         for x in list(exp - got)[:3]: print('   不足', x)
         for x in list(got - exp)[:3]: print('   余分', x)
-    if ok and apply:
+    if ok and apply and APPLY_BIN:
         ok = check_apply(name, op, np_, out, oh, orows, nh, nrows, list(keys), oenc, ko.get('delim', ','), ko.get('plain', False),
                          ko.get('newline', '\n'), ko.get('bom', False), list(args))
     return ok

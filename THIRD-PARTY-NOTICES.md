@@ -14,11 +14,4 @@ UwDiff は次のオープンソースの部品を含みます。著作権表示�
 | Skia, HarfBuzz, FreeType, libpng and others (native libraries of SkiaSharp / HarfBuzzSharp) | 同上の中身 | BSD 3-Clause (Skia) and others / ほか | `SkiaSharp-THIRD-PARTY-NOTICES.txt` |
 | MicroCom.Runtime (via Avalonia) | GUI / 画面 | MIT | `MicroCom-LICENSE.txt` |
 | Tmds.DBus.Protocol (Linux, via Avalonia) | desktop integration / デスクトップとの連携 | MIT | `Tmds.DBus-LICENSE.txt` |
-| SharpCompress | bzip2 / xz / lzma decoding / 展開 | MIT | `SharpCompress-LICENSE.txt` |
-| ZstdSharp.Port (port of Zstandard) | zstd decoding / 展開 | MIT (+ Zstandard: BSD) | `ZstdSharp-LICENSE.txt` |
-| K4os.Compression.LZ4(.Streams), K4os.Hash.xxHash (ports of LZ4 / xxHash) | lz4 decoding / 展開 | MIT (+ LZ4 / xxHash: BSD 2-Clause) | `K4os-LICENSE.txt` |
-| PdfPig (UglyToad.PdfPig) | PDF text extraction / PDF の文字の取り出し | Apache License 2.0 | `PdfPig-LICENSE.txt` |
-| UwView.Core (parts, copied in `src/UwView.Formats/`) | compressed files, Word / Excel / PDF text / 圧縮・Word・Excel・PDF | same license as UwDiff (same author) | `LICENSE` |
-
-On macOS and Linux, UwDiff also uses the operating system's zlib / libbz2 / liblzma (and liblz4 on Linux) when they are available; otherwise it uses the managed decoders above. These OS libraries are not included in the packages.
-macOS・Linux では、OS の zlib・libbz2・liblzma（Linux は liblz4 も）があれば使い、無ければ上の部品で展開します（OS のライブラリは配布物に含みません）。
+| UwView.Core (parts, copied in `src/UwView.Formats/`) | telling file formats apart, file patterns / 形式の見分け・ファイルの指定 | same license as UwDiff (same author) | `LICENSE` |

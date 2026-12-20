@@ -11,12 +11,11 @@
 #      - 生成器そのものが正しいかを、小さい大きさ（100MB 以下）では Python の csv（reference_diff.py）でも確かめる
 #      - uvd の出力を正解と突き合わせる（区分・点名・列・旧値・新値）
 #      - 待ち行の一時ファイルへの逃がし（-mem をファイルの 5% にして、行順ばらばらで照合し、正解と突き合わせる）
-#      - 反映（uvd apply）: 正解の差分を全部旧に当て、新と照合し直して差分 0・文字コードと改行が旧のまま
 #      - テキストの比較（段階 2）: 同じデータをテキストとして比べ、unified diff を旧に当てると新になるか（check_unified.py）
 #   4) テキストの比較の危ないところ（tools/textcases.py）: patch で新に戻るか・差分が diff と同じくらい小さいか ほか
-#   5) 形式とフォルダ（tools/formatcases.py）: 圧縮 7 形式・Word・Excel・PDF・フォルダ対フォルダ
+#   5) フォルダ（tools/foldercases.py）: フォルダ対フォルダ・読めない形式の断り方
 #   7) 元のファイルを壊さないか（tools/safetycases.py）: 出力先が入力と同じ・リンク経由・失敗しても元のまま・CP932 の -i・改行なし
-#   6) 画面（src/UwDiff.UiTests）: テキスト・表・フォルダの画面、採った変更の反映、比べた索引の一致
+#   6) 画面（src/UwDiff.UiTests）: テキスト・表・フォルダの画面、比べた索引の一致
 # 使い方: ./tools/run_tests.sh [大きさ...]          既定: 10MB 100MB
 #   例: ./tools/run_tests.sh 10MB 100MB 1GB 10GB
 #   DATA=…（試験データの置き場所。既定 ./out/testdata。tools/local.env に DATA=… と書いておけばそれを使う。local.env は Git に入れない）
@@ -95,8 +94,8 @@ result "危ないところ（10 万行・塊 1MB）" "$( [ ${RC} -eq 0 ] && echo
 timed "text_5000" "${PY}" -I "${SELFDIR}/textcases.py" "${UVD}" "${OUT}/text_5000" 5000
 result "テキストの危ないところ（5,000 行）" "$( [ ${RC} -eq 0 ] && echo 合格 || echo 不合格 )" "${T}" "-" "$(grep -c '^○' "${OUT}/text_5000.txt") 件合格・$(grep -c '^×' "${OUT}/text_5000.txt") 件不合格"
 
-timed "formats" "${PY}" -I "${SELFDIR}/formatcases.py" "${UVD}" "${OUT}/formats"
-result "形式とフォルダ（圧縮 7 形式・Word・Excel・PDF・フォルダ）" "$( [ ${RC} -eq 0 ] && echo 合格 || echo 不合格 )" "${T}" "-" "$(grep -c '^○' "${OUT}/formats.txt") 件合格・$(grep -c '^×' "${OUT}/formats.txt") 件不合格"
+timed "formats" "${PY}" -I "${SELFDIR}/foldercases.py" "${UVD}" "${OUT}/formats"
+result "フォルダと、読めない形式の断り方" "$( [ ${RC} -eq 0 ] && echo 合格 || echo 不合格 )" "${T}" "-" "$(grep -c '^○' "${OUT}/formats.txt") 件合格・$(grep -c '^×' "${OUT}/formats.txt") 件不合格"
 
 timed "safety" "${PY}" -I "${SELFDIR}/safetycases.py" "${UVD}" "${OUT}/safety"
 result "元のファイルを壊さないか（出力先・リンク・CP932 の -i・改行なし）" "$( [ ${RC} -eq 0 ] && echo 合格 || echo 不合格 )" "${T}" "-" "$(grep -c '^○' "${OUT}/safety.txt") 件合格・$(grep -c '^×' "${OUT}/safety.txt") 件不合格"
@@ -180,27 +179,6 @@ for S in ${SIZES}; do
     SP=$(grep -E '^一時ファイルへ逃がした区画' "${OUT}/${NAME}.txt" | sed 's/^一時ファイルへ逃がした区画: //')
     [ -n "${SP}" ] || { CRC=1; SP="逃がしていない"; }
     result "逃がし ${S} ${OL} ${E}（上限 $((MEMB / 1048576))MB）" "$( [ ${CRC} -eq 0 ] && echo 合格 || echo 不合格 )" "${T}" "${M}" "${CHK}／逃がした区画 ${SP}"
-  done
-
-  # 反映: 正解の差分を全部旧に当てると、新と同じ中身になる（uvd で照合し直して差分 0）。文字コード・改行も旧のまま
-  O1=$(echo "${ORDERS}" | awk '{print $1}')
-  for E in utf8 cp932; do
-    NAME="apply_${S}_${E}"
-    timed "${NAME}" "${UVD}" apply "${D}/old_${E}.csv" "${D}/new_${O1}_${E}.csv" "${D}/answer.csv" -o "${OUT}/${NAME}.csv" -q
-    if [ ${RC} -ne 0 ]; then result "反映 ${S} ${E}" "不合格" "${T}" "${M}" "uvd apply の終了コード ${RC}"; continue; fi
-    AT="${T}"; AM="${M}"
-    timed "${NAME}_re" "${UVD}" "${OUT}/${NAME}.csv" "${D}/new_${O1}_${E}.csv" -key 点名 -q -json "${OUT}/${NAME}_re.json"
-    RE=$("${PY}" -I -c 'import json,sys; j=json.load(open(sys.argv[1])); print(j["added"]+j["deleted"]+j["changedCells"], j["oldEncoding"], j["oldRows"], j["newRows"])' "${OUT}/${NAME}_re.json")
-    WANT_ENC=UTF-8; [ "${E}" = "cp932" ] && WANT_ENC=CP932
-    CR=$(head -c 300 "${OUT}/${NAME}.csv" | tr -cd '\r' | wc -c | tr -d ' ')
-    WANT_CR=0; [ "${E}" = "cp932" ] && WANT_CR=1
-    set -- ${RE}
-    HAS_CR=0; [ "${CR}" -ge 1 ] && HAS_CR=1
-    OK=合格
-    [ "$1" = "0" ] || OK=不合格
-    [ "$2" = "${WANT_ENC}" ] || OK=不合格
-    [ "${HAS_CR}" = "${WANT_CR}" ] || OK=不合格
-    result "反映 ${S} ${E}" "${OK}" "${AT}" "${AM}" "照合し直した差分 $1・文字コード $2・行 $3/$4・CRLF $( [ ${HAS_CR} = 1 ] && echo あり || echo なし )"
   done
 done
 

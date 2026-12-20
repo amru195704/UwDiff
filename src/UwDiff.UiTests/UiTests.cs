@@ -30,7 +30,7 @@ public static class TestAppBuilder
 }
 
 /// <summary>
-/// 画面の試験: 旧・新を選んで「比べる」→ テキスト・表・フォルダのタブが開き、中身が正しく出るか。表は採る行を選んで反映できるか。
+/// 画面の試験: 旧・新を選んで「比べる」→ テキスト・表・フォルダのタブが開き、中身が正しく出るか。読めない形式は断るか。
 /// 写し（PNG）も撮る（説明書・見た目の確かめ用）。
 /// </summary>
 public class UiTests
@@ -157,7 +157,7 @@ public class UiTests
     }
 
     [AvaloniaFact]
-    public async Task 表を照合して採った変更だけ反映する()
+    public async Task 表を照合して区分で絞る()
     {
         string o = Write("old.csv", "点名,X,備考\nP1,1.0,a\nP2,2.0,b\nP3,3.0,c\n");
         string n = Write("new.csv", "点名,X,備考\nP1,1.5,a\nP3,3.0,c2\nP4,4.0,d\n");
@@ -171,13 +171,37 @@ public class UiTests
         v._kind.SelectedIndex = 0;   // すべて
         await WaitUntil(() => v._visible.Length == 4, "絞りを戻せない");
         Shot(w, "table");
-        // P3 の備考の変更だけ外して反映する
-        for (int i = 0; i < v._taken.Length; i++)
-            if (((DiffRow)v._list.Items[i]!).Cells is var c && c[1] == "P3" && c[0] == "変更") v._taken[i] = false;
+        // 反映はこのアプリに無い: 採る欄・ボタンを出さず、一覧だけ
+        Assert.Null(TableDiffView.ApplyRunner);
+        Assert.False(v._list.GetVisualDescendants().OfType<CheckBox>().Any(c => c.IsVisible));
+        Assert.DoesNotContain(v.GetVisualDescendants().OfType<Button>(), x => x.IsVisible && x.Content as string == Loc.T("Apply"));
         string outPath = Path.Combine(Work, "applied.csv");
-        var r = await v.ApplyToAsync(outPath);
-        Assert.Equal(0, r.ExitCode);
-        Assert.Equal("点名,X,備考\nP1,1.5,a\nP3,3.0,c\nP4,4.0,d\n", File.ReadAllText(outPath));
+        Assert.Equal(2, (await v.ApplyToAsync(outPath)).ExitCode);
+        Assert.False(File.Exists(outPath));
+        w.Close();
+    }
+
+    /// <summary>圧縮・Word・PDF は文字化けしたまま比べず、開けるアプリの名前を知らせる。</summary>
+    [AvaloniaFact]
+    public async Task 読めない形式は断って開けるアプリを知らせる()
+    {
+        Loc.Set(true);
+        foreach (string name in new[] { "a.log.gz", "app.log.1" })
+            foreach (string side in new[] { "ro", "rn" })
+            {
+                Directory.CreateDirectory(Path.Combine(Work, side));
+                using var z = new System.IO.Compression.GZipStream(File.Create(Path.Combine(Work, side, name)), System.IO.Compression.CompressionLevel.Fastest);
+                z.Write(Encoding.UTF8.GetBytes(side));
+            }
+        foreach (string side in new[] { "ro", "rn" }) File.WriteAllText(Path.Combine(Work, side, "a.pdf"), "%PDF-1.7 " + side);
+        var w = Open();
+        foreach (string name in new[] { "a.log.gz", "app.log.1", "a.pdf" })
+        {
+            await w.CompareAsync(Path.Combine(Work, "ro", name), Path.Combine(Work, "rn", name));
+            Assert.Empty(w._tabs.Items);
+            Assert.Contains(name, w._status.Text);
+            Assert.Contains("UwVCmp", w._status.Text);
+        }
         w.Close();
     }
 
@@ -301,7 +325,7 @@ public class UiTests
         Assert.Single(w._tabs.Items);
         var v = Current<TableDiffView>(w);
         await WaitUntil(() => v._visible.Length == 3, "差分の行が出ない");   // 変更 P1 X・削除 P2・追加 P3
-        // apply は結果のタブを開かず、出力だけ
+        // 比べないコマンドは結果のタブを開かず、出力だけ
         c._args.Text = "--version";
         await c.RunAsync();
         Assert.Single(w._tabs.Items);
@@ -337,7 +361,7 @@ public class UiTests
     }
 
     [AvaloniaFact]
-    public async Task 区切りと引用符の指定で比べた表を画面から反映する()
+    public async Task 区切りと引用符の指定で表を比べる()
     {
         Loc.Set(true);
         // セミコロン区切り・引用符を使わない（値の中の " は普通の文字）
@@ -347,10 +371,6 @@ public class UiTests
         await w.CompareAsync(o, n, new[] { "-key", "id", "-d", ";", "-quote", "off" });
         var v = Current<TableDiffView>(w);
         await WaitUntil(() => v._visible.Length == 3, "差分の行が出ない");   // 変更 1 の x・削除 2・追加 3
-        string outPath = Path.Combine(Work, "semi_applied.txt");
-        var r = await v.ApplyToAsync(outPath);
-        Assert.Equal(0, r.ExitCode);
-        Assert.Equal("id;x;memo\n1;A;5\" pipe\n3;c;y\n", File.ReadAllText(outPath));
         w.Close();
     }
 

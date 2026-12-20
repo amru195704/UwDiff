@@ -291,7 +291,7 @@ dotnet run -c Release --project src/UwDiff.App  # 画面
 | `src/Uvd.Cli/` | CLI `uvd` |
 | `src/UwDiff.App/` | 画面（Avalonia） |
 | `src/UwDiff.UiTests/` | 画面の試験（Avalonia Headless） |
-| `tools/` | 試験の自動実行（`run_tests.sh`）・危ないところの試験（`edgecases.py`・`textcases.py`・`formatcases.py`）・試験データの生成器・ほかの道具との比較の台本（`bench_compare_mac.sh`・`bench_gui_mac.sh`）・配布物の作成（`package.sh`） |
+| `tools/` | 試験の自動実行（`run_tests.sh`）・危ないところの試験（`edgecases.py`・`textcases.py`・`foldercases.py`）・試験データの生成器・ほかの道具との比較の台本（`bench_compare_mac.sh`・`bench_gui_mac.sh`）・配布物の作成（`package.sh`） |
 
 ## 試験
 

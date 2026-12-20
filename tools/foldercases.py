@@ -93,15 +93,19 @@ def docx(path, text):
 for root, word in ((R, 'old'), (S, 'new')):
     docx(f'{root}/a.docx', word); docx(f'{root}/same.docx', 'same')
     put(root, 'b.log.gz', gzip.compress(word.encode(), mtime=0)); put(root, 'app.log.1', gzip.compress(word.encode(), mtime=0))
+    with zipfile.ZipFile(f'{root}/z.zip', 'w') as z: z.writestr('a.txt', word)
     put(root, 'c.pdf', f'%PDF-1.7 {word}'); put(root, 'd.txt', word + '\n')
 shutil.copyfile(f'{R}/same.docx', f'{S}/same.docx')
 for name in ('a.docx', 'b.log.gz', 'app.log.1', 'c.pdf'):
     p = run(f'{R}/{name}', f'{S}/{name}')
-    report(f'断る: {name}', p.returncode == 2 and name in p.stderr and 'UwVCmp' in p.stderr and p.stdout == '', p.stderr.strip())
+    report(f'断る: {name}', p.returncode == 2 and name in p.stderr and 'UwVCmp' in p.stderr and 'このアプリでは' in p.stderr and p.stdout == '', p.stderr.strip())
+p = run(f'{R}/z.zip', f'{S}/z.zip')
+report('断る: z.zip（展開を案内し、ほかの製品は案内しない）', p.returncode == 2 and '展開してから' in p.stderr and 'UwVCmp' not in p.stderr and p.stdout == '', p.stderr.strip())
 p = run(R, S, '-o', f'{WORK}/ref.csv', '-detail', f'{WORK}/ref_detail')
 got = {(x[0], x[1]) for x in list(csv.reader(open(f'{WORK}/ref.csv', encoding='utf-8')))[1:]}
-want = {('違う', n) for n in ('a.docx', 'b.log.gz', 'app.log.1', 'c.pdf', 'd.txt')} | {('同じ', 'same.docx')}
+want = {('違う', n) for n in ('a.docx', 'b.log.gz', 'app.log.1', 'c.pdf', 'z.zip', 'd.txt')} | {('同じ', 'same.docx')}
 report('フォルダでは同じ・違うを出す', p.returncode == 1 and got == want, str(got ^ want))
+report('明細を作れない理由は日本語で出す', 'このアプリでは' in p.stderr and 'This app' not in p.stderr, p.stderr.strip())
 report('明細は平文の分だけ', os.listdir(f'{WORK}/ref_detail') == ['d.txt.diff'], str(os.listdir(f'{WORK}/ref_detail')))
 p = run('apply', f'{R}/d.txt', f'{S}/d.txt', f'{WORK}/ref.csv', '-o', f'{WORK}/applied.txt')
 report('反映（apply）は断る', p.returncode == 2 and 'UwVCmp' in p.stderr and not os.path.exists(f'{WORK}/applied.txt'), p.stderr.strip())

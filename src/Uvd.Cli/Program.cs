@@ -167,7 +167,7 @@ public static class Program
         catch (Exception ex) when (ex is ArgumentException or IOException or InvalidDataException or InvalidOperationException or NotSupportedException or UnauthorizedAccessException
                                    or UwView.Core.Documents.OfficeRejectedException)
         {
-            Console.Error.WriteLine("uvd: " + ex.Message);
+            Console.Error.WriteLine("uvd: " + InputFile.ErrorText(ex));
             // UVD_DEBUG=1 なら、どこで起きたかも出す（調べるとき用）
             if (Environment.GetEnvironmentVariable("UVD_DEBUG") == "1") Console.Error.WriteLine(ex);
             return 2;

@@ -162,7 +162,7 @@ public static class Loc
         ["LangEn"] = ("English", "English"),
         ["TipLanguage"] = ("画面の言語を切り替える（CLI の出力は日本語のまま）", "Switch the display language (CLI output stays Japanese)"),
         // について
-        ["AboutText"] = ("どんな形式・文字コード・OS でも、多数・巨大ファイルを高速に比べる無料の道具。", "A free tool that compares many and huge files fast — any format, any encoding, any OS."),
+        ["AboutText"] = ("CSV・テキストを、どんな文字コード・OS でも、多数・巨大でも高速に比べる無料の道具。", "A free tool that compares many and huge CSV and text files fast — any encoding, any OS."),
         ["License"] = ("ライセンス", "License"),
         ["AboutNews"] = ("最新情報（ダウンロード）", "What's new (downloads)"),
         ["AboutHowTo"] = ("使い方（操作マニュアル）", "How to use (user manual)"),
@@ -184,7 +184,7 @@ public static class Loc
         ["SupportSettingNote"] = ("1 か月ほどお使いいただいた後と年末に、画面の上に支援の案内を表示します（間は 90 日以上あけます）。使った日数はこのパソコンの中だけで数え、外部には送りません。", "After about a month of use, and at the end of the year, UwDiff shows a support message at the top of the window (at least 90 days apart). Days of use are counted only on this computer and are never sent anywhere."),
         // コマンドライン
         ["CmdTitle"] = ("コマンドライン（uvd）", "Command Line (uvd)"),
-        ["CmdHelp"] = ("uvd に渡す引数を入れて「実行」。比べた結果は新しいタブで開く（uvd -open と同じ）。例: 旧.csv 新.csv -key 点名／apply 旧.csv 新.csv 差分.csv -o 結果.csv", "Enter the arguments for uvd and click Run. Comparison results open in a new tab (same as uvd -open). e.g. old.csv new.csv -key ID / apply old.csv new.csv diff.csv -o out.csv"),
+        ["CmdHelp"] = ("uvd に渡す引数を入れて「実行」。比べた結果は新しいタブで開く（uvd -open と同じ）。例: 旧.csv 新.csv -key 点名", "Enter the arguments for uvd and click Run. Comparison results open in a new tab (same as uvd -open). e.g. old.csv new.csv -key ID"),
         ["Run"] = ("実行", "Run"),
         ["TipRun"] = ("uvd を実行する（Enter）", "Run uvd (Enter)"),
         ["TipCmdArgs"] = ("uvd の引数（先頭の uvd は無くてもよい）。空白を含むパスは \" で囲む", "Arguments for uvd (the leading \"uvd\" is optional). Quote paths with spaces"),
@@ -255,6 +255,7 @@ public static class Loc
     public static void Load()
     {
         UwView.Core.SmallFile.Japanese = () => Ja;   // 部品の誤りの文も画面の言語に合わせる（検査 -04 §10-6）
+        UwDiff.Core.InputFile.Japanese = () => Ja;
         _settings = new Settings();
         PendingCorruptNotice = null;
         bool loaded = false;

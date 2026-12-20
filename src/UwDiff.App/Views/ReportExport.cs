@@ -67,7 +67,7 @@ public sealed class ReportExport
         catch (Exception ex) when (ex is ArgumentException or IOException or InvalidDataException or InvalidOperationException or NotSupportedException
                                    or UnauthorizedAccessException or UwView.Core.Documents.OfficeRejectedException)
         {
-            _status(Loc.F("ReportFailed", ex.Message), true);
+            _status(Loc.F("ReportFailed", InputFile.ErrorText(ex)), true);
         }
         finally
         {

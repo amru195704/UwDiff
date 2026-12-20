@@ -133,8 +133,8 @@ public sealed class TextDiffView : DockPanel, IResultView
         }
         catch (Exception ex)
         {
-            _error = ex.Message;
-            _summary.Text = Loc.F("CannotRead", ex.Message);
+            _error = InputFile.ErrorText(ex);
+            _summary.Text = Loc.F("CannotRead", _error);
         }
         finally
         {

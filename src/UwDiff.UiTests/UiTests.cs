@@ -205,6 +205,51 @@ public class UiTests
         w.Close();
     }
 
+    /// <summary>断りの文は、コマンドでは日本語、画面では画面の言語。zip はどの製品でも比べられないので、ほかの製品を案内しない。</summary>
+    [AvaloniaFact]
+    public async Task 断りの文は出す先の言語に合わせる()
+    {
+        string P(string side, string name) { Directory.CreateDirectory(Path.Combine(Work, side)); return Path.Combine(Work, side, name); }
+        foreach (string side in new[] { "zo", "zn" })
+        {
+            using (var zip = System.IO.Compression.ZipFile.Open(P(side, "arc.zip"), System.IO.Compression.ZipArchiveMode.Create))
+            using (var e = new StreamWriter(zip.CreateEntry("a.txt").Open())) e.Write(side);
+            using (var zip = System.IO.Compression.ZipFile.Open(P(side, "memo.bin"), System.IO.Compression.ZipArchiveMode.Create))
+            using (var e = new StreamWriter(zip.CreateEntry("word/document.xml").Open())) e.Write(side);
+            using var gz = new System.IO.Compression.GZipStream(File.Create(P(side, "a.log.gz")), System.IO.Compression.CompressionLevel.Fastest);
+            gz.Write(Encoding.UTF8.GetBytes(side));
+        }
+        var w = Open();
+        UwDiff.Core.InputFile.Japanese = () => Loc.Ja;                                 // 起動のとき Loc.Load が入れるもの
+        try
+        {
+            foreach (bool ja in new[] { true, false })
+            {
+                Loc.Set(ja);
+                await w.CompareAsync(P("zo", "arc.zip"), P("zn", "arc.zip"));
+                Assert.Contains(ja ? "arc.zip は zip です。展開してから" : "arc.zip is a zip file; extract it", w._status.Text);
+                Assert.DoesNotContain("UwVCmp", w._status.Text);
+                await w.CompareAsync(P("zo", "a.log.gz"), P("zn", "a.log.gz"));
+                Assert.Contains(ja ? "a.log.gz（gzip）は" : "cannot compare a.log.gz (gzip)", w._status.Text);
+                await w.CompareAsync(P("zo", "memo.bin"), P("zn", "memo.bin"));       // 名前でなく中身の形式を言う
+                Assert.Contains(ja ? "memo.bin（Word）は" : "cannot compare memo.bin (Word)", w._status.Text);
+            }
+            UwDiff.Core.InputFile.Japanese = () => true;                                           // コマンドで動くときの既定
+            var folder = await UvdRunner.RunAsync([Path.Combine(Work, "zo"), Path.Combine(Work, "zn"), "-detail", Path.Combine(Work, "明細")], null);
+            Assert.Contains("明細を作れない: a.log.gz（a.log.gz（gzip）は、このアプリでは比べられません", folder.Error);
+            Assert.DoesNotContain("This app", folder.Error);
+        }
+        finally { UwDiff.Core.InputFile.Japanese = () => true; Loc.Set(true); w.Close(); }
+    }
+
+    /// <summary>反映（apply）は UwVCmp の機能なので、UwDiff の画面の例に出さない。</summary>
+    [Fact]
+    public void コマンドラインの例に反映を出さない()
+    {
+        try { foreach (bool ja in new[] { true, false }) { Loc.Set(ja); Assert.DoesNotContain("apply", Loc.T("CmdHelp")); } }
+        finally { Loc.Set(true); }
+    }
+
     [AvaloniaFact]
     public async Task フォルダを比べて違うファイルを開く()
     {

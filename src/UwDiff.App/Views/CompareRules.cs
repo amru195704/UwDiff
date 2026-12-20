@@ -123,7 +123,7 @@ public sealed class CompareRules : WrapPanel
         catch (Exception ex) when (ex is IOException or ArgumentException or InvalidDataException or InvalidOperationException or NotSupportedException
                                        or UnauthorizedAccessException or UwView.Core.Documents.OfficeRejectedException)
         {
-            _status(Loc.F("CannotRead", ex.Message), true);
+            _status(Loc.F("CannotRead", InputFile.ErrorText(ex)), true);
             return;
         }
         static List<string> Split(string? s) => (s ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();

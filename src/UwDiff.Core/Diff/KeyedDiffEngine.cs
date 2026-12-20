@@ -298,7 +298,7 @@ public sealed class KeyedDiffEngine
         {
             monitorStop.Set();
             monitor.Join();
-            throw new InvalidOperationException("照合に失敗しました: " + _failure.Message, _failure);
+            throw new InvalidOperationException("照合に失敗しました: " + InputFile.ErrorText(_failure), _failure);
         }
 
         // 読み終えた後: 逃がした区画の照合、残った待ち行（削除・追加）、重複の数え上げ

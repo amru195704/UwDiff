@@ -67,8 +67,17 @@ public sealed class InputFile
         CompressedKind comp = office == OfficeKind.None ? CompressedFormats.Sniff(path) : CompressedKind.None;
         if (CompressedFormats.IsSingleStream(comp) && !FormatReaders.CanReadCompressed)
             throw Unavailable(path, comp);
+        if (comp == CompressedKind.Zip)   // zip を比べる製品は無いので、ほかの製品は案内しない
+            throw new OfficeRejectedException($"{System.IO.Path.GetFileName(path)} は zip です。展開してから比べてください",
+                                              $"{System.IO.Path.GetFileName(path)} is a zip file; extract it before comparing");
         return new InputFile { Path = path, Compression = comp, Office = office, Length = fi.Length };
     }
+
+    /// <summary>利用者に見せる誤りの文の言語。コマンドの出力は日本語なので既定は日本語で、画面は起動のときに画面の言語へ替える。</summary>
+    public static Func<bool> Japanese { get; set; } = () => true;
+
+    /// <summary>利用者に見せる誤りの文。日本語と英語の両方を持つものは <see cref="Japanese"/> で選ぶ。</summary>
+    public static string ErrorText(Exception e) => e is OfficeRejectedException r ? r.Text(Japanese()) : e.Message;
 
     static InputFile() => FormatReaders.UnavailableText = (name, format, japanese) => japanese
         ? $"{name}（{format}）は、このアプリでは比べられません。この形式は UwVCmp（追加機能）の機能です"

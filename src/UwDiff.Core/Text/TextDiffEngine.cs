@@ -290,7 +290,7 @@ public sealed class TextDiffEngine
             ta.Join();
             tb.Join();
         }
-        if (failure != null) throw new InvalidOperationException("読み込みに失敗しました: " + failure.Message, failure);
+        if (failure != null) throw new InvalidOperationException("読み込みに失敗しました: " + InputFile.ErrorText(failure), failure);
         res.OldLines = a.LineNo - 1;
         res.NewLines = b.LineNo - 1;
         res.OldLineStarts = pa.LineStarts?.ToArray();

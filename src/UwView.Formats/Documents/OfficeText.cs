@@ -36,6 +36,8 @@ public static class OfficeText
         var probe = OfficeDocumentFile.Probe(path);
         if (probe.IsRejected)
         {
+            if (probe.Reject == OfficeReject.Unavailable)
+                throw new OfficeRejectedException(FormatReaders.UnavailableMany([path], true), FormatReaders.UnavailableMany([path], false));
             string name = Path.GetFileName(path);
             throw new OfficeRejectedException(OfficeDocumentFile.RejectText(probe.Reject, name, true),
                                               OfficeDocumentFile.RejectText(probe.Reject, name, false));

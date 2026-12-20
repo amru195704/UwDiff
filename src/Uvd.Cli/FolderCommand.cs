@@ -101,7 +101,7 @@ internal static class FolderCommand
                                            or UnauthorizedAccessException or UwView.Core.Documents.OfficeRejectedException)
                 {
                     Interlocked.Increment(ref detailFailed);
-                    lock (r) Console.Error.WriteLine($"  明細を作れない: {e.RelPath}（{ex.Message}）");
+                    lock (r) Console.Error.WriteLine($"  明細を作れない: {e.RelPath}（{InputFile.ErrorText(ex)}）");
                 }
             });
             Console.WriteLine($"明細: {detailed:N0} 本を {a.DetailDir} に書いた" + (detailFailed > 0 ? $"（作れなかった {detailFailed:N0} 本）" : ""));

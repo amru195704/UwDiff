@@ -233,6 +233,11 @@ public class UiTests
                 Assert.Contains(ja ? "a.log.gz（gzip）は" : "cannot compare a.log.gz (gzip)", w._status.Text);
                 await w.CompareAsync(P("zo", "memo.bin"), P("zn", "memo.bin"));       // 名前でなく中身の形式を言う
                 Assert.Contains(ja ? "memo.bin（Word）は" : "cannot compare memo.bin (Word)", w._status.Text);
+                Assert.DoesNotContain("tar", w._status.Text);
+                File.Copy(P("zo", "a.log.gz"), P("zo", "bundle.1"), true);                     // 名前で分からない圧縮は、書庫かもしれない
+                await w.CompareAsync(P("zo", "bundle.1"), P("zo", "bundle.1"));
+                Assert.Contains(ja ? "中身が tar の書庫なら、先に展開" : "if it contains a tar archive, extract it first", w._status.Text);
+                File.Move(P("zo", "bundle.1"), Path.Combine(Work, "bundle.1"), true);   // フォルダの比較に混ぜない
             }
             UwDiff.Core.InputFile.Japanese = () => true;                                           // コマンドで動くときの既定
             var folder = await UvdRunner.RunAsync([Path.Combine(Work, "zo"), Path.Combine(Work, "zn"), "-detail", Path.Combine(Work, "明細")], null);

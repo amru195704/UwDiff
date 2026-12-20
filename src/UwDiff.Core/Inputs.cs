@@ -86,7 +86,8 @@ public sealed class InputFile
     private static OfficeRejectedException Unavailable(string path, CompressedKind kind)
     {
         string name = System.IO.Path.GetFileName(path), format = CompressedFormats.Name(kind);
-        return new OfficeRejectedException(FormatReaders.UnavailableText(name, format, true), FormatReaders.UnavailableText(name, format, false));
+        return new OfficeRejectedException(FormatReaders.UnavailableText(name, format, true) + FormatReaders.TarHint(path, true),
+                                           FormatReaders.UnavailableText(name, format, false) + FormatReaders.TarHint(path, false));
     }
 
     /// <summary>中身（展開したもの）を先頭から読むストリーム。Word・Excel・PDF には使わない。</summary>

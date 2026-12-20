@@ -108,7 +108,7 @@ public static class CompressedInput
 
     /// <summary>
     /// 開こうとしているファイルが圧縮入力かどうかを、拡張子と中身の両方から判定する。
-    /// 拡張子が圧縮でなければ中身は見ない（普通のファイルを毎回突くのは無駄）。
+    /// 中身を見るのは先頭の数バイトだけで、圧縮の印が無ければそこで平文と決まる。
     /// </summary>
     public static CompressedProbe Probe(string path)
     {
@@ -121,12 +121,15 @@ public static class CompressedInput
             // bzip2・xz・lzma・zstd・lz4・brotli は<b>中身で</b>見分ける（回転ログの app.log.1 が bz2 のことがある。
             // lzma と brotli はマジックが無いので名前も見る）
             var sniffed = CompressedFormats.Sniff(path);
+            if (CompressedFormats.IsSingleStream(sniffed) && FormatReaders.Compressed?.LooksTar(path, sniffed) == true)
+                return new CompressedProbe(CompressedKind.None, CompressedReject.TarArchive);
             if (CompressedFormats.IsSingleStream(sniffed) && !FormatReaders.CanReadCompressed)
                 return NameLooksTar(path) ? new CompressedProbe(CompressedKind.None, CompressedReject.TarArchive) : new CompressedProbe(CompressedKind.None, CompressedReject.Unavailable);
             if (sniffed is not (CompressedKind.None or CompressedKind.Gzip or CompressedKind.Zip))
                 return ProbeStream(path, sniffed);
 
-            if (HasExtension(path, GzipExtension)) return ProbeGzip(path);
+            // gzip も中身で見分ける（回転ログの app.log.1 が gzip のことがある）
+            if (sniffed == CompressedKind.Gzip || HasExtension(path, GzipExtension)) return ProbeGzip(path);
             if (HasExtension(path, ZipExtension)) return ProbeZip(path);
 
             // 名前はそれらしいのに中身が違う。黙って平文として探すと「1件も無い」と答えてしまう
@@ -183,12 +186,16 @@ public static class CompressedInput
 
         if (CompressedFormats.Sniff(head.AsSpan(0, got), "") != CompressedKind.None)
             return new CompressedProbe(CompressedKind.None, CompressedReject.NestedCompression);
-        if (got >= TarMagicOffset + 5 && head.AsSpan(TarMagicOffset, 5).SequenceEqual("ustar"u8))
+        if (HeadIsTar(head.AsSpan(0, got)))
             return new CompressedProbe(CompressedKind.None, CompressedReject.TarArchive);
         if (TextProbe.LooksBinary(head.AsSpan(0, got)))
             return new CompressedProbe(CompressedKind.None, CompressedReject.NotText);
         return new CompressedProbe(kind);
     }
+
+    /// <summary>展開した先頭（512 バイトあれば足りる）が tar か。</summary>
+    public static bool HeadIsTar(ReadOnlySpan<byte> head)
+        => head.Length >= TarMagicOffset + 5 && head.Slice(TarMagicOffset, 5).SequenceEqual("ustar"u8);
 
     private static CompressedProbe ProbeGzip(string path)
     {

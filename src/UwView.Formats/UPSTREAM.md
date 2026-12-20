@@ -4,13 +4,14 @@
 
 - **ファイルは変えない**（直すときは UwView で直してから写し直す）。名前空間も `UwView.Core` のまま。
 - 写した後に外すもの（`tools/sync_uwview.sh` が外す）: `OfficeDocumentFile.cs` の `UnsupportedText`（UwView Pro の案内。UwDiff では使わない）。
+- UwDiff だけの直し（写し直すと消えるので、`git diff` で見て戻す）: `Documents/OfficeText.cs` の `OfficeReject.Unavailable` の断りの文（形式の名前を中身で言う）。
 - 写し直し: `tools/sync_uwview.sh <UwView の作業ツリー>`
 - ライセンス: UwView と同じ（UwDiff と同じ）。使っている外部のパッケージは無い
 
 ## 元
 
 - リポジトリ: https://github.com/amru195704/UwView
-- commit: `58f54146736c383ce6b21164e0f4ea8ab733db02`
+- commit: `842ba4ef8cab74ca5cbaa97c7052855178eb43da`
 - 写したファイル（`UwView.Core/` からの場所）:
 
   - `Cli/Braces.cs`

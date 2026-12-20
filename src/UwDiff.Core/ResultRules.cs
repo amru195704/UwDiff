@@ -33,7 +33,7 @@ public static class TableHeadings
         foreach (string path in new[] { oldPath, newPath })
         {
             InputFile f = InputFile.Probe(path);
-            if (f.Office == UwView.Core.Documents.OfficeKind.Xlsx)
+            if (f.Office == UwView.Core.OfficeKind.Xlsx)
             {
                 string dir = Path.Combine(tempDir ?? Path.GetTempPath(), $"uvd-headings-{Guid.NewGuid():N}");
                 Directory.CreateDirectory(dir);

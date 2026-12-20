@@ -41,6 +41,14 @@ public sealed class ResultPackage
     public long UnreadableNumbers { get; set; }
     /// <summary>text: 比べない部分の式（-ignore-re）。</summary>
     public List<string> IgnoreParts { get; set; } = new();
+    /// <summary>folder: 比べるファイル・除くファイル（-include・-exclude・-ignore-file）。</summary>
+    public string? Include { get; set; }
+    public string? Exclude { get; set; }
+    public List<string> IgnoreFiles { get; set; } = new();
+    /// <summary>件数（報告書に書く。3.0 までの結果には無い）。</summary>
+    public ResultCounts? Counts { get; set; }
+    /// <summary>table: 照合できなかったシート（Excel）。</summary>
+    public List<string> UncomparedSheets { get; set; } = new();
     /// <summary>要約（CLI が出したのと同じ行）。</summary>
     public List<string> Summary { get; set; } = new();
 
@@ -62,6 +70,26 @@ public sealed class ResultPackage
         Directory.CreateDirectory(d);
         return d;
     }
+}
+
+/// <summary>比べた結果の件数。text: 行、table・unordered: 行、folder: ファイル（Added＝新だけ・Deleted＝旧だけ・Changed＝違う）。</summary>
+public sealed class ResultCounts
+{
+    public long OldTotal { get; set; }
+    public long NewTotal { get; set; }
+    public long Same { get; set; }
+    public long Added { get; set; }
+    public long Deleted { get; set; }
+    /// <summary>text: 変更の箇所、table: 変更の行、folder: 違うファイル。</summary>
+    public long Changed { get; set; }
+    /// <summary>table: 変わった値。</summary>
+    public long ChangedValues { get; set; }
+    /// <summary>text: 左右に並べたときの、変更の行。</summary>
+    public long ChangedLines { get; set; }
+    /// <summary>folder: 両方にあるが中身を比べられなかった物。</summary>
+    public long NotComparable { get; set; }
+    public long OldDuplicateKeys { get; set; }
+    public long NewDuplicateKeys { get; set; }
 }
 
 /// <summary>

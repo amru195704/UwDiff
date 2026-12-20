@@ -46,6 +46,11 @@ internal static class TextCommand
             string hp = Path.Combine(a.ResultDir!, "hunks.bin");
             HunkRecorder.Save(hp, rec.Hunks);
             ResultPackage pkg = a.NewResult("text", hp);
+            pkg.Counts = new ResultCounts
+            {
+                OldTotal = r.OldLines, NewTotal = r.NewLines, Same = r.EqualLines, Added = r.InsertedLines, Deleted = r.DeletedLines, Changed = r.Changes,
+                ChangedLines = rec.Hunks.Sum(h => (long)Math.Max(h.OldCount, h.NewCount)),
+            };
             pkg.OldEncoding = r.OldEncoding;
             pkg.NewEncoding = r.NewEncoding;
             // 普通のテキストを変換せずに比べたときは、行の位置がそのままファイルの位置なので、画面のために保存する

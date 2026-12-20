@@ -28,6 +28,8 @@ public sealed class MainWindow : Window
     internal readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 4) };
     /// <summary>比べない列・数として比べる列・比べない部分（v3.1.0）。</summary>
     internal readonly CompareRules _rules;
+    /// <summary>［報告書を書き出す…］（v3.1.0）。</summary>
+    internal readonly ReportExport _report;
     private readonly ProgressBar _progress = new() { Minimum = 0, Maximum = 1, Height = 4, IsVisible = false };
     private readonly NativeMenuBar _menuBar = new();
     internal readonly ComboBox _lang = new() { ItemsSource = new[] { "日本語", "English" }, Width = 120 };
@@ -81,6 +83,7 @@ public sealed class MainWindow : Window
         ToolTip.SetShowOnDisabled(_include, true);
         ToolTip.SetShowOnDisabled(_exclude, true);
         _rules = new CompareRules(() => (_old.Text, _new.Text), (s, err) => Status(s, err));
+        _report = new ReportExport(_tabs, () => TempDir, (s, err) => Status(s, err));
         _key.TextChanged += (_, _) => UpdateFolderMode();
         _unordered.IsCheckedChanged += (_, _) => UpdateFolderMode();
         _old.TextChanged += (_, _) => UpdateFolderMode();
@@ -88,7 +91,7 @@ public sealed class MainWindow : Window
         var opts = new WrapPanel { Margin = new Thickness(8, 4), Orientation = Orientation.Horizontal };
         _lang.SelectedIndex = Loc.Ja ? 0 : 1;
         _lang.SelectionChanged += (_, _) => { if (_lang.SelectedIndex >= 0) Loc.Set(_lang.SelectedIndex == 0); };
-        foreach (Control c in new Control[] { _key, _b, _w, _i, _unordered, _compare, _lang })
+        foreach (Control c in new Control[] { _key, _b, _w, _i, _unordered, _compare, _report.Button, _lang })
         {
             c.Margin = new Thickness(6, 2);
             c.VerticalAlignment = VerticalAlignment.Center;
@@ -270,6 +273,7 @@ public sealed class MainWindow : Window
         _unordered.Content = Loc.T("Unordered");
         _compare.Content = Loc.T("Compare");
         _rules.Texts();
+        _report.Texts();
         ToolTip.SetTip(_old, Loc.T("TipOld"));
         ToolTip.SetTip(_new, Loc.T("TipNew"));
         ToolTip.SetTip(_key, Loc.T("TipKey"));
@@ -486,6 +490,7 @@ public sealed class MainWindow : Window
         if (_w.IsChecked == true) args.Add("-w");
         if (_i.IsChecked == true) args.Add("-i");
         if (_unordered.IsChecked == true) args.Add("-unordered");
+        UpdateFolderMode();   // 欄を変えた知らせより先に［比べる］が押されても、今の比べ方で決める
         args.AddRange(_rules.Options());
         if (FolderMode)
         {
@@ -548,6 +553,7 @@ public sealed class MainWindow : Window
         ToolTip.SetTip(close, Loc.T("TipCloseTab"));
         var tab = new TabItem
         {
+            Tag = pkg,
             Header = new StackPanel { Orientation = Orientation.Horizontal, Children = { new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center }, close } },
             Content = view,
         };

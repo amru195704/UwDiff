@@ -33,7 +33,7 @@ public class CompareRulesTests : IDisposable
          Write("b.csv", "id,値段,更新日時,重さ,備考\n1,100,10:00,1.00,\n2,210,10:00,2.5004,\n3,300,10:00,y,メモ\n5,500,10:00,5,\n"));
 
     private string Diff => Path.Combine(_dir, "d.csv");
-    private string[] Rows() => File.ReadAllLines(Diff).Skip(1).Order().ToArray();
+    private string[] Rows() => File.ReadAllLines(Diff).Skip(1).Order(StringComparer.Ordinal).ToArray();
 
     [Fact]
     public async Task 比べない列は差分に出ず要約に必ず出る()
@@ -41,7 +41,7 @@ public class CompareRulesTests : IDisposable
         var (a, b) = Tables();
         var r = await Uvd(a, b, "-key", "id", "-ignore", "更新日時,#4", "-o", Diff);
         Assert.Equal(1, r.Code);
-        Assert.Equal(["削除,4,,,", "変更,2,値段,200,210", "変更,3,備考,,メモ", "追加,5,,,"], Rows().Select(x => x.TrimEnd('\r')).Order().ToArray());
+        Assert.Equal(["削除,4,,,", "変更,2,値段,200,210", "変更,3,備考,,メモ", "追加,5,,,"], Rows());
         Assert.Contains("比べていない列: 更新日時, 重さ", r.Out);
         Assert.Contains("変更 2 行（2 セル）／同じ 1", r.Out);
 
@@ -220,6 +220,7 @@ public class CompareRulesTests : IDisposable
 
             w._key.Text = "";
             w._rules._parts.Text = @"\d\d:\d\d";
+            Dispatcher.UIThread.RunJobs();
             Assert.Equal(["-ignore-re", @"\d\d:\d\d"], w._rules.Options());
             await w.CompareAsync(a, Write("c.csv", File.ReadAllText(a).Replace("09:00", "11:00")));
             var text = Assert.IsType<TextDiffView>(((Avalonia.Controls.TabItem)w._tabs.Items[1]!).Content);

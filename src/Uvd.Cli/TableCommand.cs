@@ -31,6 +31,7 @@ internal static class TableCommand
         InputFile io = InputFile.Probe(a.Positional[0]), inew = InputFile.Probe(a.Positional[1]);
         PrepareResult(a, "unordered");
         KeyedDiffResult r = Engine(a, io, inew, a.OutPath, null, false, null, wholeLine: true).Run();
+        Note(a, r);
         Print(a, r, unordered: true);
         return r.Added + r.Deleted > 0 ? 1 : 0;
     }
@@ -42,6 +43,11 @@ internal static class TableCommand
         a.Result.NotCompared = new List<string>(r.IgnoredColumns);
         a.Result.NearValues = r.NearValues;
         a.Result.UnreadableNumbers = r.UnreadableNumbers;
+        a.Result.Counts = new ResultCounts
+        {
+            OldTotal = r.OldRows, NewTotal = r.NewRows, Same = r.SameRows, Added = r.Added, Deleted = r.Deleted, Changed = r.ChangedRows, ChangedValues = r.ChangedCells,
+            OldDuplicateKeys = r.OldDuplicateKeys, NewDuplicateKeys = r.NewDuplicateKeys,
+        };
     }
 
     /// <summary>画面に渡すときは、差分を必ずファイルに書く（-o が無ければ結果の置き場所に）。</summary>
@@ -132,6 +138,7 @@ internal static class TableCommand
                 catch (ArgumentException ex)
                 {
                     Console.WriteLine($"シート「{name}」: 照合できない（{ex.Message}）");
+                    a.Result?.UncomparedSheets.Add(name);
                     differs = true;
                     continue;
                 }
@@ -141,6 +148,7 @@ internal static class TableCommand
                 totals.Added += r.Added; totals.Deleted += r.Deleted; totals.ChangedRows += r.ChangedRows; totals.ChangedCells += r.ChangedCells; totals.SameRows += r.SameRows;
                 totals.OldRows += r.OldRows; totals.NewRows += r.NewRows;
                 totals.KeyColumnNames = r.KeyColumnNames;
+                totals.OldDuplicateKeys += r.OldDuplicateKeys; totals.NewDuplicateKeys += r.NewDuplicateKeys;
                 totals.NearValues += r.NearValues; totals.UnreadableNumbers += r.UnreadableNumbers;
                 foreach (string c in r.IgnoredColumns) if (!totals.IgnoredColumns.Contains(c)) totals.IgnoredColumns.Add(c);
                 foreach (string c in r.NumericColumns) if (!totals.NumericColumns.Contains(c)) totals.NumericColumns.Add(c);

@@ -24,6 +24,8 @@ public static class Program
           -enc 文字コード      旧・新の両方（auto・utf8・cp932・eucjp・utf16le・utf16be。既定 auto）
           -enc-old / -enc-new  片方だけ
           -json 結果.json      要約を JSON で書く
+          -html 報告書.html    比べた物・条件・件数・色分けした変更を 1 つの HTML に書く（変更は先頭の 10,000 件まで。
+                               フォルダの道は書かず、名前だけ。フォルダどうしの比較は一覧だけ）
           -tmp フォルダ        一時ファイルの置き場所（既定は OS の一時フォルダ）
           -q                   進み具合を出さない
           -open                結果を画面（UwDiff）で開く（画面はもう一度比べない）
@@ -92,6 +94,7 @@ public static class Program
     /// </summary>
     public static int Run(string[] args)
     {
+        string? workDir = null;
         try
         {
             if (args.Length > 0 && args[0] == "apply") throw new NotSupportedException("反映（apply）は、このコマンドには入っていません。UwVCmp（追加機能）の機能です");
@@ -122,6 +125,10 @@ public static class Program
             bool toStdout = a.OutPath == "-" && !a.Unordered && a.Keys.Count == 0 && !Directory.Exists(a.Positional[0]);
             if (!toStdout) OutputGuard.Check(a.OutPath, "差分（-o）", a.Positional[0], a.Positional[1]);
             OutputGuard.Check(a.JsonPath, "要約（-json）", a.Positional[0], a.Positional[1], toStdout ? null : a.OutPath);
+            if (a.HtmlPath == "-") throw new ArgumentException("-html には、書き出すファイルの名前を書いてください（標準出力には出せません）");
+            OutputGuard.Check(a.HtmlPath, "報告書（-html）", a.Positional[0], a.Positional[1], toStdout ? null : a.OutPath, a.JsonPath);
+            // 報告書は、画面に渡すのと同じ結果の形から作る。報告書だけのときの置き場所は、終わったら片付ける
+            if (a.HtmlPath != null && a.ResultDir == null && !a.Open) a.ResultDir = workDir = ResultPackage.NewFolder(a.TempDir);
             if (a.Open && a.ResultDir == null) a.ResultDir = ResultPackage.NewFolder(a.TempDir);
             if (a.ResultDir != null) Directory.CreateDirectory(a.ResultDir);
             // 画面に渡す要約: 標準出力に出す行を写しておく
@@ -137,7 +144,9 @@ public static class Program
             {
                 if (a.ResultDir != null) Console.SetOut(stdout);
             }
-            if (a.ResultDir != null && a.Result != null)
+            if (a.HtmlPath != null && a.Result != null)
+                UwDiff.Core.Report.HtmlReport.Write(a.HtmlPath, a.Result, ja: true, a.TempDir ?? Path.GetTempPath(), a.Raw);
+            if (workDir == null && a.ResultDir != null && a.Result != null)
             {
                 a.Result.Summary = captured.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).ToList();
                 a.Result.Save(a.ResultDir);
@@ -162,6 +171,11 @@ public static class Program
             // UVD_DEBUG=1 なら、どこで起きたかも出す（調べるとき用）
             if (Environment.GetEnvironmentVariable("UVD_DEBUG") == "1") Console.Error.WriteLine(ex);
             return 2;
+        }
+        finally
+        {
+            if (workDir != null)
+                try { Directory.Delete(workDir, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
     }
 
@@ -299,7 +313,7 @@ public sealed class CliArgs
     public decimal? Tolerance;
     /// <summary>テキスト: 比べない部分の式（-ignore-re）。</summary>
     public readonly List<string> IgnoreParts = new();
-    public string? OutPath, JsonPath, TempDir, DetailDir, Include, Exclude;
+    public string? OutPath, JsonPath, HtmlPath, TempDir, DetailDir, Include, Exclude;
     public int Block = 32, Workers, Shards, Context = 3;
     public long Mem;
     public bool Dup = true, Serial, Quiet, ParseOnly, Help, Unordered, Raw;
@@ -326,6 +340,9 @@ public sealed class CliArgs
         NumericColumns = new List<string>(NumericColumns),
         Tolerance = ToleranceText,
         IgnoreParts = new List<string>(IgnoreParts),
+        Include = Include,
+        Exclude = Exclude,
+        IgnoreFiles = new List<string>(IgnoreFiles),
         Delimiter = Format.Delimiter switch { null => null, (byte)'\t' => "tab", byte d => ((char)d).ToString() },
         Quotes = Format.Quotes,
         OldEncoding = Format.OldEncoding?.ToString(),
@@ -351,7 +368,7 @@ public sealed class CliArgs
             : throw new ArgumentException($"{option} の後に列の名前が要ります");
 
     private static decimal ParseTolerance(string s) =>
-        Diff.DecimalValue.TryParse(System.Text.Encoding.UTF8.GetBytes(s), out decimal t) && t >= 0 ? t
+        UwDiff.Core.Diff.DecimalValue.TryParse(System.Text.Encoding.UTF8.GetBytes(s), out decimal t) && t >= 0 ? t
             : throw new ArgumentException("-tol は 0 以上の数で書いてください（例 0.001）: " + s);
 
     public static CliArgs Parse(string[] args)
@@ -373,6 +390,7 @@ public sealed class CliArgs
                 case "-ignore-re": c.IgnoreParts.Add(Next()); break;
                 case "-o": c.OutPath = Next(); break;
                 case "-json": c.JsonPath = Next(); break;
+                case "-html": c.HtmlPath = Next(); break;
                 case "-mem": c.Mem = Program.ParseSize(Next()); break;
                 case "-tmp": c.TempDir = Next(); break;
                 case "-detail": c.DetailDir = Next(); break;

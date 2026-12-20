@@ -80,6 +80,12 @@ public static class Loc
         ["TipIgnoreCase"] = ("テキスト: 英字の大文字・小文字を区別しない（-i）", "Text: ignore ASCII case (-i)"),
         ["TipUnordered"] = ("行の順番を見ずに、増えた行・減った行だけを比べる（同じ行の数まで。-unordered）", "Compare which lines were added or removed, regardless of order (-unordered)"),
         ["TipCompare"] = ("旧と新を比べて、結果を新しいタブで開く", "Compare old and new and open the result in a new tab"),
+        ["ExportReport"] = ("報告書を書き出す…", "Export report…"),
+        ["TipExportReport"] = ("開いている結果を 1 つの HTML にする（比べた物・条件・件数・色分けした変更。変更は先頭の 10,000 件まで。フォルダの道は書かない。-html）", "Save the open result as one HTML file (what was compared, conditions, counts and colour-coded changes; up to the first 10,000 changes; folder paths are not written; -html)"),
+        ["ReportName"] = ("比較の報告書", "comparison-report"),
+        ["ReportWriting"] = ("報告書を書き出しています…", "Exporting the report…"),
+        ["ReportWritten"] = ("報告書を書き出しました: {0}", "Report saved: {0}"),
+        ["ReportFailed"] = ("報告書を書き出せませんでした: {0}", "Could not export the report: {0}"),
         ["TipCloseTab"] = ("このタブを閉じる", "Close this tab"),
         // テキストの結果
         ["PrevChange"] = ("◀ 前の変更", "◀ Previous"),

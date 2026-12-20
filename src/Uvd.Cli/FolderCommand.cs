@@ -46,10 +46,14 @@ internal static class FolderCommand
         }).OfType<string>();
         OutputGuard.CheckAgainst(a.OutPath, "一覧（-o）", compared);
         OutputGuard.CheckAgainst(a.JsonPath, "要約（-json）", compared);
+        OutputGuard.CheckAgainst(a.HtmlPath, "報告書（-html）", compared);
         if (a.ResultDir != null)
         {
             a.OutPath ??= Path.Combine(a.ResultDir, "folder.csv");
-            a.NewResult("folder", a.OutPath);
+            a.NewResult("folder", a.OutPath).Counts = new ResultCounts
+            {
+                Deleted = r.OnlyOld, Added = r.OnlyNew, Changed = r.Different, Same = r.Same, NotComparable = r.NotComparable,
+            };
         }
 
         if (a.OutPath != null)

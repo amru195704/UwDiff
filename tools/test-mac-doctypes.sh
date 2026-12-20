@@ -17,7 +17,7 @@ P="$T/Info.plist"
   echo '  <key>CFBundlePackageType</key><string>APPL</string>'
   cat "$IN"
   echo '</dict></plist>'; } > "$P"
-python3 - "$P" public.plain-text public.log public.comma-separated-values-text public.tab-separated-values-text public.xml public.json org.openxmlformats.spreadsheetml.sheet org.openxmlformats.wordprocessingml.document com.adobe.pdf public.zip-archive org.gnu.gnu-zip-archive public.data public.folder <<'PY' || fail=1
+python3 - "$P" public.plain-text public.log public.comma-separated-values-text public.tab-separated-values-text public.xml public.json public.data public.folder <<'PY' || fail=1
 import plistlib, sys
 d = plistlib.load(open(sys.argv[1], 'rb'))
 want = sys.argv[2:]
@@ -25,6 +25,9 @@ types = [t for e in d['CFBundleDocumentTypes'] for t in e['LSItemContentTypes']]
 bad = 0
 for w in want:
     if w not in types: print('  NG  宣言に無い:', w); bad = 1
+# この版で比べない形式（圧縮・Word・Excel・PDF）は、名指ししない
+for w in ('org.openxmlformats.spreadsheetml.sheet', 'org.openxmlformats.spreadsheetml.sheet.macroenabled', 'org.openxmlformats.wordprocessingml.document', 'org.openxmlformats.wordprocessingml.document.macroenabled', 'com.adobe.pdf', 'public.zip-archive', 'org.gnu.gnu-zip-archive', 'public.bzip2-archive', 'org.tukaani.xz-archive'):
+    if w in types: print('  NG  比べない形式を宣言している:', w); bad = 1
 for e in d['CFBundleDocumentTypes']:
     if e.get('LSHandlerRank') != 'Alternate': print('  NG  順位が Alternate でない:', e.get('CFBundleTypeName')); bad = 1
 if len(types) != len(set(types)): print('  NG  同じ種類が 2 回ある'); bad = 1
@@ -51,7 +54,7 @@ for p in CommandLine.arguments.dropFirst(2) {
 }
 SW
   swiftc -O "$T/apps.swift" -o "$T/apps" 2>/dev/null
-  for e in txt log csv tsv xml json md xlsx xlsm docx pdf zip gz tgz bz2 xz; do printf 'a,b\n' > "$T/f/s.$e"; done; printf 'a\n' > "$T/f/noext"
+  for e in txt log csv tsv xml json md; do printf 'a,b\n' > "$T/f/s.$e"; done; printf 'a\n' > "$T/f/noext"
   "$LSREG" -f "$APP"
   trap '"$LSREG" -u "$APP" >/dev/null 2>&1 || true' EXIT
   REAL="$(cd "$APP" && pwd -P)"
@@ -63,5 +66,5 @@ SW
   "$LSREG" -u "$APP" >/dev/null 2>&1 || true; trap - EXIT
   "$T/apps" "$REAL" "$T/f/s.txt" | grep -q listed && ng "登録が外れていない" || ok "検査用の登録を外した"
 fi
-echo "作業フォルダ: $T（残しています）"
+echo "作業フォルダ: ${T}（残しています）"
 [ $fail = 0 ] && echo "PASS" || { echo "FAIL"; exit 1; }

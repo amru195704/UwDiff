@@ -84,6 +84,12 @@ public sealed class MainWindow : Window
         ToolTip.SetShowOnDisabled(_exclude, true);
         _rules = new CompareRules(() => (_old.Text, _new.Text), (s, err) => Status(s, err));
         _report = new ReportExport(_tabs, () => TempDir, (s, err) => Status(s, err));
+        // 「×」と以前の入力（指示-20261223-01）。覚えるのは「比べる」の時
+        InputAssist.AddHistory(_old, "path");
+        InputAssist.AddHistory(_new, "path");
+        InputAssist.AddHistory(_key, "key");
+        InputAssist.AddHistory(_include, "include");
+        InputAssist.AddHistory(_exclude, "exclude");
         _key.TextChanged += (_, _) => UpdateFolderMode();
         _unordered.IsCheckedChanged += (_, _) => UpdateFolderMode();
         _old.TextChanged += (_, _) => UpdateFolderMode();
@@ -507,6 +513,12 @@ public sealed class MainWindow : Window
         {
             Status(Loc.T("NeedBoth"), true);
             return;
+        }
+        if (extra is null)
+        {
+            // 画面の欄で比べた時だけ覚える（コマンドの窓から比べた時は、その窓の欄で覚える）
+            InputAssist.Remember(_old, _new, _key, _include, _exclude);
+            _rules.Remember();
         }
         string dir = ResultPackage.NewFolder(TempDir);
         var args = new List<string> { oldPath.Trim(), newPath.Trim(), "-result", dir, "-tmp", TempDir };

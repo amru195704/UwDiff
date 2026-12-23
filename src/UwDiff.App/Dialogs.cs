@@ -171,6 +171,7 @@ public sealed class CommandLineWindow : Window
         _run.Click += async (_, _) => await RunAsync();
         _help.Click += async (_, _) => { _args.Text = "-h"; await RunAsync(); };
         _args.KeyDown += async (_, e) => { if (e.Key == Key.Enter) await RunAsync(); };
+        Views.InputAssist.AddHistory(_args, "commandArgs");
         var top = new DockPanel { LastChildFill = true };
         var label = new TextBlock { Text = "uvd", VerticalAlignment = VerticalAlignment.Center, FontFamily = Palette.Mono, Margin = new Thickness(0, 0, 8, 0) };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(8, 0, 0, 0), Children = { _run, _help } };
@@ -208,6 +209,7 @@ public sealed class CommandLineWindow : Window
         List<string> args = Split(_args.Text ?? "");
         if (args.Count > 0 && (args[0] == "uvd" || args[0].EndsWith("/uvd") || args[0].EndsWith("\\uvd.exe"))) args.RemoveAt(0);
         if (args.Count == 0) return;
+        Views.InputAssist.Remember(_args);
         _run.IsEnabled = false;
         try
         {

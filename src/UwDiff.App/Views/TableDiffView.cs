@@ -54,6 +54,8 @@ public sealed class TableDiffView : DockPanel, IResultView
         _apply.Click += async (_, _) => await ApplyAsync();
         _kind.SelectionChanged += (_, _) => { if (!_relabeling) Filter(); };
         _search.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) Filter(); };
+        // 「×」で空にしたら全部の行に戻す。覚えるのは Enter で探した時
+        InputAssist.AddHistory(_search, "tableSearch", InputAssist.RememberOn.Enter, onCleared: Filter);
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 6), Children = { _kindLabel, _kind, _search, _all, _none, _apply, _summary } };
         _all.IsVisible = _none.IsVisible = _apply.IsVisible = ApplyRunner != null;
         SetDock(bar, Dock.Top);

@@ -38,10 +38,21 @@ public sealed class CompareRules : WrapPanel
             ToolTip.SetShowOnDisabled(c, true);
             Children.Add(c);
         }
+        InputAssist.AddHistory(_columns, "columns");
+        InputAssist.AddHistory(_numeric, "numeric");
+        InputAssist.AddHistory(_tolerance, "tolerance");
+        InputAssist.AddHistory(_parts, "parts");
         _pickColumns.Click += async (_, _) => await PickAsync(_pickColumns, _columns);
         _pickNumeric.Click += async (_, _) => await PickAsync(_pickNumeric, _numeric);
         Texts();
         Update(false, true);
+    }
+
+    /// <summary>比べた時に、使える欄の文字を覚える（使えない比べ方で入力できない欄は覚えない）。</summary>
+    public void Remember()
+    {
+        foreach (var box in new[] { _columns, _numeric, _tolerance, _parts })
+            if (box.IsEffectivelyEnabled) InputAssist.Remember(box);
     }
 
     /// <summary>文言を、いまの言語で入れ直す。</summary>

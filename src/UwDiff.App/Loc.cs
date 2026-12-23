@@ -256,6 +256,8 @@ public static class Loc
     {
         UwView.Core.SmallFile.Japanese = () => Ja;   // 部品の誤りの文も画面の言語に合わせる（検査 -04 §10-6）
         UwDiff.Core.InputFile.Japanese = () => Ja;
+        Views.InputAssist.Folder = () => SettingsFolder;   // 以前の入力は設定と同じフォルダに（input-history.json）
+        Views.InputAssist.Japanese = () => Ja;
         _settings = new Settings();
         PendingCorruptNotice = null;
         bool loaded = false;

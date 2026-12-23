@@ -258,6 +258,7 @@ public static class Loc
         UwDiff.Core.InputFile.Japanese = () => Ja;
         Views.InputAssist.Folder = () => SettingsFolder;   // 以前の入力は設定と同じフォルダに（input-history.json）
         Views.InputAssist.Japanese = () => Ja;
+        Views.InputAssist.WatchLanguage = act => { Changed += act; return new Views.InputAssist.Unwatch(() => Changed -= act); };
         _settings = new Settings();
         PendingCorruptNotice = null;
         bool loaded = false;

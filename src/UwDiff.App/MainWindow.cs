@@ -517,7 +517,8 @@ public sealed class MainWindow : Window
         if (extra is null)
         {
             // 画面の欄で比べた時だけ覚える（コマンドの窓から比べた時は、その窓の欄で覚える）
-            InputAssist.Remember(_old, _new, _key, _include, _exclude);
+            InputAssist.Remember(_old, _new, _key);
+            if (FolderMode) InputAssist.Remember(_include, _exclude);   // 含める・除くはフォルダを比べたときだけ使う
             _rules.Remember();
         }
         string dir = ResultPackage.NewFolder(TempDir);

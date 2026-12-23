@@ -233,6 +233,208 @@ public class InputAssistTests : IDisposable
         w.Close();
     }
 
+    private static bool Press(TextBox box, Key key)
+    {
+        var e = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, Source = box };
+        box.RaiseEvent(e);
+        Dispatcher.UIThread.RunJobs();
+        return e.Handled;
+    }
+
+    // ── 差し戻し（検査 -20261223-02）の直し。キーは偽の文字列だけを使う ──
+
+    [Theory]
+    [InlineData("YUVC-AAAAA-BBBBB-CCCCC-DDDDD", true)]          // 自前のキーの形
+    [InlineData("yuvct-aaaaa-bbbbb-ccccc-ddddd", true)]         // 小文字・試用の T
+    [InlineData("license activate YUGCT-ABCDE-FGHJK", true)]    // 文の中
+    [InlineData("\"UVC-ABC-DEF\"", true)]                      // 引用符
+    [InlineData("UGCT-ABCD-EFG", true)]                         // 固定の試用キーの形（4 字と 3 字）
+    [InlineData("YUVGE-AAAAA-BBBBB", true)]
+    [InlineData("UDC-1234-5678", true)]                         // 数字だけの組もキーとみなす（守りを優先）
+    [InlineData("/data/UVC-2026-1223/log.txt", true)]           // フォルダの場所の中（覚えない方へ倒す）
+    [InlineData("鍵は UVC-ABC-DEF.", true)]                      // 文の終わりの「.」
+    [InlineData("UVC-ABC-DEF.", true)]                          // 末尾の「.」
+    [InlineData("UVC-AAAA-BBB.csv", false)]                     // 拡張子の形
+    [InlineData("/data/UVC-AAAA-BBB.csv", false)]
+    [InlineData("UVG-123", false)]                              // 組が 1 つ
+    [InlineData("UVC-AB-CD", false)]                            // 組が 3 字より短い
+    [InlineData("x.UVC-ABC-DEF", false)]                        // 前が「.」
+    [InlineData("AUVC-ABC-DEF", false)]                         // 前が英数字
+    [InlineData("UVCX-ABC-DEF", false)]                         // 頭が違う
+    [InlineData("ERROR timeout=30", false)]
+    [InlineData("", false)]
+    public void キーの形の判定(string text, bool expected) => Assert.Equal(expected, InputAssist.LooksLikeKey(text));
+
+    [AvaloniaFact]
+    public void キーの形の文字はどの欄でも覚えない()
+    {
+        var (w, box, _) = Make(b => InputAssist.AddHistory(b, "args", InputAssist.RememberOn.Enter));
+        box.Text = "license activate yuvct-aaaaa-bbbbb-ccccc-ddddd";
+        InputAssist.Remember(box);
+        Press(box, Avalonia.Input.Key.Enter);
+        InputAssist.Push("args", "x UGCT-ABCD-EFG");
+        box.Text = "--json a.csv b.csv";
+        InputAssist.Remember(box);
+        Assert.Equal(["--json a.csv b.csv"], InputAssist.Items("args"));
+        string json = File.ReadAllText(Path.Combine(_dir, "input-history.json"));
+        Assert.DoesNotContain("aaaaa", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("UGCT", json, StringComparison.OrdinalIgnoreCase);
+        w.Close();
+    }
+
+    [AvaloniaFact]
+    public void 読んだ履歴にキーの形があれば一覧に出さずファイルからも消す()
+    {
+        string path = Path.Combine(_dir, "input-history.json");
+        File.WriteAllText(path, """{"commandArgs":["license activate YUVC-AAAAA-BBBBB-CCCCC-DDDDD","a.csv b.csv"],"path":["/x/UVC-AAAA-BBB.csv"]}""");
+        InputAssist.Reset();
+        Assert.Equal(["a.csv b.csv"], InputAssist.Items("commandArgs"));
+        Assert.Equal(["/x/UVC-AAAA-BBB.csv"], InputAssist.Items("path"));
+        string json = File.ReadAllText(path);
+        Assert.DoesNotContain("AAAAA", json);
+        Assert.Contains("a.csv b.csv", json);
+        Assert.Empty(Directory.GetFiles(_dir, "*.corrupt-*"));
+    }
+
+    [AvaloniaFact]
+    public void 壊れた履歴の写しではキーの形を伏せる()
+    {
+        string path = Path.Combine(_dir, "input-history.json");
+        File.WriteAllText(path, "{ \"commandArgs\": [\"license activate YUVC-AAAAA-BBBBB-CCCCC-DDDDD\", ");   // 途中で切れた JSON
+        InputAssist.Reset();
+        Assert.Empty(InputAssist.Items("commandArgs"));
+        InputAssist.Push("path", "a.csv");
+        string kept = Assert.Single(Directory.GetFiles(_dir, "input-history.json.corrupt-*"));
+        string copy = File.ReadAllText(kept);
+        Assert.DoesNotContain("AAAAA", copy);
+        Assert.Contains("license activate ****", copy);                 // 形は残し、キーの所だけ「*」
+        Assert.False(InputAssist.LooksLikeKey(copy));
+        Assert.Equal(["a.csv"], InputAssist.Items("path"));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(@"{ ""h"": [""\u0022YUVC-FAKAA-FAKBB-FAKCC\u0022"", ")]          // \u0022 で囲まれている
+    [InlineData(@"{ ""h"": [""\u0027  uvct-fakaa-fakbb \u0027"", ")]            // \u0027 で囲まれ、小文字
+    [InlineData(@"{ ""h"": [""\u65e5\u672cYUGC-FAKAA-FAKBB"", ")]              // 日本語（\uXXXX）の直後
+    [InlineData(@"{ ""h"": [""license activate YUDCT-FAKAA-FA")]               // 途中で切れている
+    [InlineData(@"{ ""h"": [""UVG-FAKAA"", ")]                                 // 組が 1 つ
+    [InlineData(@"{ ""h"": [""YUVGE\u002dFAKAA\u002dFAKBB"", ")]               // 「-」が \u002d
+    [InlineData("{ \"h\": [\"x.YUVC-FAKAA-FAKBB.y\", ")]                       // 前後が英数字・「.」
+    public void 壊れた履歴の写しでは広めの形で伏せる(string raw)
+    {
+        string path = Path.Combine(_dir, "input-history.json");
+        File.WriteAllText(path, raw);
+        InputAssist.Reset();
+        Assert.Empty(InputAssist.Items("h"));
+        InputAssist.Push("path", "a.csv");
+        foreach (var f in Directory.GetFiles(_dir, "input-history.json*"))
+        {
+            string text = File.ReadAllText(f);
+            Assert.DoesNotContain("FAK", text, StringComparison.OrdinalIgnoreCase);
+            Assert.False(InputAssist.MayHoldKey(text), f);
+        }
+        Assert.Equal(["a.csv"], InputAssist.Items("path"));
+        // 覚えるかどうかの判定は今の形のまま（組が 1 つの物・英数字の続きの中の物は覚えてよい）
+        Assert.False(InputAssist.LooksLikeKey("UVG-ABCDE"));
+        Assert.False(InputAssist.LooksLikeKey("xUVC-ABC-DEF"));
+    }
+
+    [AvaloniaFact]
+    public void 書く前に読み直してもう一方が足した物を消さない()
+    {
+        string path = Path.Combine(_dir, "input-history.json");
+        InputAssist.Push("h", "a");
+        // 同時に動いているもう一方のアプリが b を足した（こちらのメモリの一覧は a だけのまま）
+        File.WriteAllText(path, """{"h":["b","a"],"other":["x"]}""");
+        InputAssist.Push("h", "c");
+        Assert.Equal(["c", "b", "a"], InputAssist.Items("h"));
+        Assert.Equal(["x"], InputAssist.Items("other"));
+        // もう一方がキーの形の物を書いていても、読み直した分から外す
+        File.WriteAllText(path, """{"h":["UGCT-ABCD-EFG","c","b","a"]}""");
+        InputAssist.Push("h", "d");
+        Assert.Equal(["d", "c", "b", "a"], InputAssist.Items("h"));
+        Assert.DoesNotContain("UGCT", File.ReadAllText(path));
+    }
+
+    [AvaloniaFact]
+    public void 一覧の物を選んでいないEnterは打った文字のまま欄の持ち主に届く()
+    {
+        foreach (var t in new[] { "beta", "alpha" }) InputAssist.Push("h", t);
+        var (w, box, _) = Make(b => InputAssist.AddHistory(b, "h"));
+        bool ran = false;
+        box.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) ran = true; };
+        box.Focus();
+        Dispatcher.UIThread.RunJobs();
+        Type(box, "al");
+        Assert.True(HistoryPopup(box).IsOpen);
+        // マウスを一覧の行に載せただけでは選ばない（色だけ）
+        var row = HistoryPopup(box).Child!.GetLogicalDescendants().OfType<Border>().First(b => b.Child is TextBlock);
+        row.RaiseEvent(new PointerEventArgs(InputElement.PointerEnteredEvent, row, new Pointer(1, PointerType.Mouse, true), w, default, 0, new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.Other), KeyModifiers.None));
+        Assert.False(Press(box, Avalonia.Input.Key.Enter));
+        Assert.True(ran);
+        Assert.Equal("al", box.Text);
+        w.Close();
+    }
+
+    [AvaloniaFact]
+    public void 変換中は上下_Enter_Esc_Tabを一覧に取らせず変換が終われば戻る()
+    {
+        foreach (var t in new[] { "東京都", "東北" }) InputAssist.Push("ime", t);
+        var (w, box, _) = Make(b => InputAssist.AddHistory(b, "ime"));
+        box.Focus();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(HistoryPopup(box).IsOpen);
+        var presenter = box.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.TextPresenter>().Single();
+        presenter.PreeditText = "とう";                       // 変換中（未確定の文字がある）
+        Assert.True(InputAssist.Composing(box));
+        foreach (var k in new[] { Avalonia.Input.Key.Down, Avalonia.Input.Key.Up, Avalonia.Input.Key.Enter, Avalonia.Input.Key.Escape })
+            Assert.False(Press(box, k), k.ToString());
+        Assert.True(HistoryPopup(box).IsOpen);                // Esc で閉じない（変換の取り消しのまま）
+        Assert.Equal("", box.Text ?? "");                     // Enter で一覧の物が入らない
+        Press(box, Avalonia.Input.Key.Tab);                   // Tab は欄（窓）の働き。一覧の物は入らない
+        Assert.Equal("", box.Text ?? "");
+        box.Focus();
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(Press(box, Avalonia.Input.Key.ImeProcessed));
+        presenter.PreeditText = null;                         // 確定・取り消しの後は元の働き
+        Assert.True(Press(box, Avalonia.Input.Key.Down));
+        Assert.True(Press(box, Avalonia.Input.Key.Enter));
+        Assert.Equal("東北", box.Text);
+        w.Close();
+    }
+
+    [AvaloniaFact]
+    public void 複数行の欄では上下とEnterは欄の働きのままで一覧はクリックで選ぶ()
+    {
+        InputAssist.Push("folders", "/a\n/b");
+        var (w, box, _) = Make(b => { b.AcceptsReturn = true; InputAssist.AddHistory(b, "folders"); });
+        box.Text = "/c";
+        box.Focus();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(HistoryPopup(box).IsOpen);
+        Assert.Equal(["/a ; /b"], Rows(box));
+        box.CaretIndex = 2;
+        foreach (var k in new[] { Avalonia.Input.Key.Down, Avalonia.Input.Key.Up })
+            Press(box, k);
+        Assert.Equal("/c", box.Text);                         // ↓↑ で一覧の物が入らない
+        Press(box, Avalonia.Input.Key.Enter);
+        Assert.StartsWith("/c", box.Text);                    // Enter は改行（欄の働き）で、一覧の物に置き換わらない
+        Assert.NotEqual("/a\n/b", box.Text);
+        box.Text = "/c";
+        Dispatcher.UIThread.RunJobs();
+        if (!HistoryPopup(box).IsOpen) { box.Text = ""; Dispatcher.UIThread.RunJobs(); }
+        var row = HistoryPopup(box).Child!.GetLogicalDescendants().OfType<Border>().First(b => b.Child is TextBlock);
+        row.RaiseEvent(new PointerPressedEventArgs(row, new Pointer(1, PointerType.Mouse, true), w, default, 0,
+            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("/a\n/b", box.Text);                     // クリックで選ぶと 1 行に 1 つに戻る
+        Assert.False(HistoryPopup(box).IsOpen);               // 選んだらすぐ閉じ、開き直さない
+        box.Focus();
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(HistoryPopup(box).IsOpen);
+        w.Close();
+    }
+
     [AvaloniaFact]
     public async Task 画面の欄は比べた時に覚え写しを撮る()
     {
@@ -247,10 +449,14 @@ public class InputAssistTests : IDisposable
         w._old.Text = a;
         w._new.Text = b;
         w._key.Text = "id";
+        w._include.Text = "*.csv";      // ファイルを比べるときは使わない欄（覚えない）
+        w._exclude.Text = "tmp";
         Assert.Empty(InputAssist.Items("path"));
         await w.CompareAsync(w._old.Text, w._new.Text);
         Assert.Equal([b, a], InputAssist.Items("path"));
         Assert.Equal(["id"], InputAssist.Items("key"));
+        Assert.Empty(InputAssist.Items("include"));   // 含める・除くはフォルダを比べたときだけ覚える
+        Assert.Empty(InputAssist.Items("exclude"));
 
         string shots = Environment.GetEnvironmentVariable("UVD_SHOTS") is { Length: > 0 } s ? s : Path.Combine(Path.GetTempPath(), "uvd-shots");
         Directory.CreateDirectory(shots);
@@ -273,6 +479,106 @@ public class InputAssistTests : IDisposable
             bmp.Save(Path.Combine(shots, $"input-assist-history-{name}.png"));
         }
         Application.Current!.RequestedThemeVariant = ThemeVariant.Default;
+        w.Close();
+    }
+
+    private static void ClickRow(Window w, TextBox box, int index)
+    {
+        var row = HistoryPopup(box).Child!.GetLogicalDescendants().OfType<Border>().Where(b => b.Child is TextBlock).ElementAt(index);
+        row.RaiseEvent(new PointerPressedEventArgs(row, new Pointer(1, PointerType.Mouse, true), w, default, 0,
+            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None));
+    }
+
+    private static void ClickBox(Window w, TextBox box) =>
+        box.RaiseEvent(new PointerPressedEventArgs(box, new Pointer(2, PointerType.Mouse, true), w, default, 0,
+            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None));
+
+    [AvaloniaFact]
+    public void 一覧から選んだらすぐ閉じてフォーカスが戻っても開き直さない()
+    {
+        foreach (var t in new[] { "gamma", "beta", "alpha" }) InputAssist.Push("h", t);
+        var (w, box, other) = Make(b => InputAssist.AddHistory(b, "h"));
+        box.Focus();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(HistoryPopup(box).IsOpen);
+
+        // クリックで選ぶ（実際の窓の順番: 一覧が別の窓なので、欄がいったんフォーカスを失い、選んだ後に戻る）
+        other.Focus();
+        ClickRow(w, box, 1);
+        Assert.False(HistoryPopup(box).IsOpen);
+        Dispatcher.UIThread.RunJobs();                        // 失った・戻ったの知らせと、後に回した開く処理が鳴る
+        Assert.Equal("beta", box.Text);
+        Assert.True(box.IsFocused);                           // カーソルは欄に残る
+        Assert.Equal(4, box.CaretIndex);
+        Assert.False(HistoryPopup(box).IsOpen);
+        // 文字の知らせが後で鳴る版（Avalonia 11.3 など）でも開き直さない
+        box.RaiseEvent(new TextChangedEventArgs(TextBox.TextChangedEvent));
+        box.Focus();
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(HistoryPopup(box).IsOpen);
+
+        // もう一度欄を押せば開く
+        ClickBox(w, box);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(HistoryPopup(box).IsOpen);
+
+        // ↓ と Enter で選んだときも同じ。その後に文字を打てば開く
+        Assert.True(Press(box, Avalonia.Input.Key.Down));
+        Assert.True(Press(box, Avalonia.Input.Key.Enter));
+        Assert.False(HistoryPopup(box).IsOpen);
+        box.Focus();
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(HistoryPopup(box).IsOpen);
+        box.Text = "a";
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(HistoryPopup(box).IsOpen);
+        w.Close();
+    }
+
+    [AvaloniaFact]
+    public void 一覧が別の窓でも選んだ後は開き直さず_ほかの欄へ移って戻れば開く()
+    {
+        foreach (var t in new[] { "beta", "alpha" }) InputAssist.Push("h", t);
+        var (w, box, other) = Make(b => InputAssist.AddHistory(b, "h"));
+        box.Focus();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(HistoryPopup(box).IsOpen);
+        var w2 = new Window { Width = 200, Height = 100, Content = new TextBox { Name = "W2" } };
+        w2.Show();
+        ((TextBox)w2.Content!).Focus();                       // 別の窓にフォーカスが移る
+        ClickRow(w, box, 0);
+        w.Activate();                                         // 選んだ後に元の窓へ戻る
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("alpha", box.Text);
+        Assert.False(HistoryPopup(box).IsOpen);
+        box.Focus();
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(HistoryPopup(box).IsOpen);
+
+        // 同じ窓のほかの欄へ移って戻ったら、今までどおり開く
+        other.Focus();
+        Dispatcher.UIThread.RunJobs();
+        box.Focus();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(HistoryPopup(box).IsOpen);
+        w2.Close();
+        w.Close();
+    }
+
+    [AvaloniaFact]
+    public void 選んだ後に消すボタンで消せば今までどおり一覧が開く()
+    {
+        foreach (var t in new[] { "beta", "alpha" }) InputAssist.Push("h", t);
+        var (w, box, _) = Make(b => InputAssist.AddHistory(b, "h"));
+        box.Focus();
+        Dispatcher.UIThread.RunJobs();
+        ClickRow(w, box, 0);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(HistoryPopup(box).IsOpen);
+        ClearButton(box).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("", box.Text);
+        Assert.True(HistoryPopup(box).IsOpen);
         w.Close();
     }
 }

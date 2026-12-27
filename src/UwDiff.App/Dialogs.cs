@@ -126,11 +126,21 @@ public static class AboutWindow
                 Link(Loc.T("AboutNews"), Links.News),
                 Link(Loc.T("AboutHowTo"), Links.HowTo),
                 Link(Loc.T("HelpSupport"), Links.Support),
+                FeedbackButton(),
                 Link("GitHub", Links.RepoHome),
                 Link(Loc.T("License"), Links.LicenseFile),
             },
         },
     };
+
+    /// <summary>「改善」（お問い合わせのすぐ下）。</summary>
+    private static Button FeedbackButton()
+    {
+        var b = new Button { Name = "AboutFeedback", Content = Loc.T("HelpFeedback"), Margin = new Thickness(0, 2) };
+        ToolTip.SetTip(b, Loc.T("TipFeedback"));
+        b.Click += (_, _) => FeedbackOpen.Run(TopLevel.GetTopLevel(b) as Window);
+        return b;
+    }
 
     /// <summary>押すと既定のブラウザで開く、リンクの形の文字。</summary>
     private static TextBlock Link(string label, string url)

@@ -24,6 +24,8 @@ public sealed class MainWindow : Window
     internal readonly TextBox _key = new() { Width = 300 };
     internal readonly CheckBox _b = new(), _w = new(), _i = new(), _unordered = new();
     internal readonly Button _compare = new() { Classes = { "accent" }, Padding = new Thickness(18, 5) };
+    /// <summary>「改善」: 要望・不具合・その他を書く投稿ページをブラウザで開く（上の欄の右の端）。</summary>
+    internal readonly Button _feedback = new() { Name = "FeedbackButton" };
     internal readonly TabControl _tabs = new();
     internal readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 4) };
     /// <summary>比べない列・数として比べる列・比べない部分（v3.1.0）。</summary>
@@ -97,13 +99,14 @@ public sealed class MainWindow : Window
         var opts = new WrapPanel { Margin = new Thickness(8, 4), Orientation = Orientation.Horizontal };
         _lang.SelectedIndex = Loc.Ja ? 0 : 1;
         _lang.SelectionChanged += (_, _) => { if (_lang.SelectedIndex >= 0) Loc.Set(_lang.SelectedIndex == 0); };
-        foreach (Control c in new Control[] { _key, _b, _w, _i, _unordered, _compare, _report.Button, _lang })
+        foreach (Control c in new Control[] { _key, _b, _w, _i, _unordered, _compare, _report.Button, _lang, _feedback })
         {
             c.Margin = new Thickness(6, 2);
             c.VerticalAlignment = VerticalAlignment.Center;
             opts.Children.Add(c);
         }
         _compare.Click += async (_, _) => await CompareAsync(_old.Text, _new.Text);
+        _feedback.Click += (_, _) => FeedbackOpen.Run(this);
         BuildSupportBar();
 
         // Windows・Linux は窓の上にメニュー（mac は NativeMenuBar が隠れ、メニューバーに出る）
@@ -278,6 +281,7 @@ public sealed class MainWindow : Window
         _i.Content = Loc.T("IgnoreCase");
         _unordered.Content = Loc.T("Unordered");
         _compare.Content = Loc.T("Compare");
+        _feedback.Content = Loc.T("HelpFeedback");
         _rules.Texts();
         _report.Texts();
         ToolTip.SetTip(_old, Loc.T("TipOld"));
@@ -288,6 +292,7 @@ public sealed class MainWindow : Window
         ToolTip.SetTip(_i, Loc.T("TipIgnoreCase"));
         ToolTip.SetTip(_unordered, Loc.T("TipUnordered"));
         ToolTip.SetTip(_compare, Loc.T("TipCompare"));
+        ToolTip.SetTip(_feedback, Loc.T("TipFeedback"));
         ToolTip.SetTip(_lang, Loc.T("TipLangBox"));
         _includeLabel.Text = Loc.T("Include");
         _excludeLabel.Text = Loc.T("Exclude");
@@ -352,6 +357,7 @@ public sealed class MainWindow : Window
             Item("HelpHowTo", () => Links.Open(Links.HowTo)),
             Item("HelpNews", () => Links.Open(Links.News)),
             Item("HelpSupport", () => Links.Open(Links.Support)),
+            Item("HelpFeedback", () => FeedbackOpen.Run(this)),
             new NativeMenuItemSeparator(),
             Item("GitHub: UwDiff", () => Links.Open(Links.RepoHome)),
             Item("GitHub: amru195704", () => Links.Open(Links.Profile)),

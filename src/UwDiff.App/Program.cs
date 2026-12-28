@@ -19,7 +19,9 @@ internal static class Program
         // Linux で画面の表示先が無い（ssh・コンテナなど）・画面用のライブラリが無いときは、落ちずに案内を出す。CLI の uvd なら使える
         if (StartCheck.Run("UwDiff", "uvd") is { } failed) return failed;
         // 処理されなかった例外を設定の置き場所の logs/crash.log に残す（「改善提案」ボタンで、伏せた要約を投稿ページに渡せる）
-        CrashLog.Install(System.IO.Path.Combine(Loc.SettingsFolder, "logs"), "UwDiff", Uvd.Cli.Program.Version);
+        // 置き場所が決まらなければ記録しない（起動したフォルダには書かない）
+        if (Loc.SettingsFolder is { } folder)
+            CrashLog.Install(System.IO.Path.Combine(folder, "logs"), "UwDiff", Uvd.Cli.Program.Version);
         return StartCheck.Guard("UwDiff", "uvd", () => CrashLog.Run(() => BuildAvaloniaApp().StartWithClassicDesktopLifetime(args)));
     }
 

@@ -136,6 +136,8 @@ public static class Loc
         ["Same"] = ("同じ", "Same"),
         ["SettingsSaveFailed"] = ("設定を保存できませんでした（{0}：{1}）。変えた設定はこの起動の間だけ効きます。設定ファイルとフォルダを読み書きできるかを確かめてください。",
                                   "Could not save the settings ({0}): {1}. Your changes apply only until you quit. Check that the settings file and its folder can be read and written."),
+        ["SettingsNoFolder"] = ("設定の置き場所が決められないので、設定を保存できません。変えた設定はこの起動の間だけ効きます。環境変数 HOME を絶対パスで設定してください。",
+                                "The settings cannot be saved because their folder could not be determined. Your changes apply only until you quit. Set the HOME environment variable to an absolute path."),
         ["SettingsCorruptKept"] = ("設定ファイルが壊れていて読めなかったので、既定の設定で始めました（{0}）。元のファイルは {1} に残しました。",
                                    "The settings file could not be read because it was damaged, so default settings were used ({0}). The original file was kept as {1}."),
         ["Path"] = ("パス", "Path"),
@@ -248,10 +250,23 @@ public static class Loc
     /// <summary>支援の案内の記録（変えたら <see cref="SaveSettings"/> で保存する）。</summary>
     public static SupportPromptState Support => _settings.SupportBanner ??= new();
 
-    public static string SettingsFolder => Environment.GetEnvironmentVariable("UWDIFF_SETTINGS") is { Length: > 0 } d ? d
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "UwDiff");
+    /// <summary>
+    /// 設定のフォルダ。UWDIFF_SETTINGS があればそこ、無ければ OS の設定の置き場所の下の UwDiff。
+    /// 置き場所が決まらない（HOME が相対パスなど）ときは null で、設定・以前の入力・端末番号・クラッシュの記録は保存しない。
+    /// 前は、OS の置き場所がまだ無い（Linux で ~/.config が無いなど）と、起動したフォルダに UwDiff/settings.json を作っていた。
+    /// </summary>
+    public static string? SettingsFolder => Environment.GetEnvironmentVariable("UWDIFF_SETTINGS") is { Length: > 0 } d ? d : DefaultFolder();
 
-    private static string SettingsFile => Path.Combine(SettingsFolder, "settings.json");
+    /// <summary>OS の置き場所の下の UwDiff（決まらなければ InvalidOperationException。試験で差し替える）。</summary>
+    internal static Func<string> OsFolder = () => UwView.Core.AppDataLocation.Folder("UwDiff");
+
+    private static string? DefaultFolder()
+    {
+        try { return OsFolder(); }
+        catch (InvalidOperationException) { return null; }
+    }
+
+    private static string? SettingsFile => SettingsFolder is { } d ? Path.Combine(d, "settings.json") : null;
 
     /// <summary>起動時に一度: 覚えた言語、無ければ OS の言語。</summary>
     public static void Load()
@@ -264,9 +279,10 @@ public static class Loc
         _settings = new Settings();
         PendingCorruptNotice = null;
         bool loaded = false;
+        string? file = SettingsFile;
         try
         {
-            if (UwView.Core.SmallFile.CanRead(SettingsFile) && JsonSerializer.Deserialize<Settings>(UwView.Core.SmallFile.ReadText(SettingsFile)) is { } st)
+            if (file is not null && UwView.Core.SmallFile.CanRead(file) && JsonSerializer.Deserialize<Settings>(UwView.Core.SmallFile.ReadText(file)) is { } st)
             {
                 _settings = st;
                 loaded = true;
@@ -275,8 +291,11 @@ public static class Loc
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException) { }
         // 読めるのに中身を読めなかった（壊れた JSON・null・形が違う）設定は、次の保存の前に .corrupt-<日時> へ写して残す。
         // 前は既定で動き、次の保存で既定が元のファイルを上書きして、言語と支援の案内の記録が黙って消えた（外部からの指摘）。
-        if (loaded) UwView.Core.SmallFile.ClearUnloadable(SettingsFile);
-        else if (UwView.Core.SmallFile.CanRead(SettingsFile)) UwView.Core.SmallFile.MarkUnloadable(SettingsFile);
+        if (file is not null)
+        {
+            if (loaded) UwView.Core.SmallFile.ClearUnloadable(file);
+            else if (UwView.Core.SmallFile.CanRead(file)) UwView.Core.SmallFile.MarkUnloadable(file);
+        }
         _settings.SupportBanner ??= new();
         Ja = _settings.Language is { } l ? l == "ja" : OsIsJapanese();
     }
@@ -306,20 +325,26 @@ public static class Loc
     {
         if (PendingCorruptNotice is not { } kept) return null;
         PendingCorruptNotice = null;
-        return F("SettingsCorruptKept", SettingsFile, kept);
+        return F("SettingsCorruptKept", SettingsFile ?? "", kept);
     }
 
     /// <summary>保存の失敗の知らせの文（どこに・なぜ）。</summary>
-    public static string SaveFailedText => F("SettingsSaveFailed", SettingsFile, LastSaveError ?? "");
+    public static string SaveFailedText => SettingsFile is { } file ? F("SettingsSaveFailed", file, LastSaveError ?? "") : T("SettingsNoFolder");
 
     /// <summary>設定ファイルを書く（言語と支援の案内の記録）。書けなくても止めない（失敗は <see cref="SaveStateChanged"/> で知らせる）。</summary>
     public static void SaveSettings()
     {
+        if (SettingsFolder is not { } folder || SettingsFile is not { } file)
+        {
+            LastSaveError = T("SettingsNoFolder");   // 置き場所が決まらない。起動したフォルダには書かない
+            SaveStateChanged?.Invoke();
+            return;
+        }
         try
         {
-            Directory.CreateDirectory(SettingsFolder);
+            Directory.CreateDirectory(folder);
             // 書き切ってから置き換える。壊れた設定は書く前に <名前>.corrupt-<日時> へ元のバイトのまま写す。読めない物には書かない。
-            if (UwView.Core.SmallFile.WriteJson(SettingsFile, JsonSerializer.Serialize(_settings)) is { } kept)
+            if (UwView.Core.SmallFile.WriteJson(file, JsonSerializer.Serialize(_settings)) is { } kept)
             {
                 PendingCorruptNotice = kept;
                 SaveStateChanged?.Invoke();

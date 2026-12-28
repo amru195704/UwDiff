@@ -273,7 +273,7 @@ public class SupportPromptTests
             Assert.False(w._supportBar.IsVisible);
             w.Close();
             // 設定の記録は settings.json に残る（言語と同じファイル。外部へは送らない）
-            string json = File.ReadAllText(Path.Combine(Loc.SettingsFolder, "settings.json"));
+            string json = File.ReadAllText(Path.Combine(Loc.SettingsFolder!, "settings.json"));
             Assert.Contains("\"SupportBanner\"", json);
             Assert.Contains("\"Disabled\":true", json);
         }

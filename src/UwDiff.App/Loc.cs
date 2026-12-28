@@ -32,7 +32,7 @@ public static class Loc
         ["HelpHowTo"] = ("使い方", "How to Use"),
         ["HelpNews"] = ("最新情報", "What's New"),
         ["HelpSupport"] = ("お問い合わせ", "Contact"),
-        ["HelpFeedback"] = ("改善", "Feedback"),
+        ["HelpFeedback"] = ("改善提案", "Feedback"),
         ["TipFeedback"] = ("要望・不具合・その他を投稿ページに書きます（ブラウザで開きます）", "Send a request, bug report or other feedback on the web page (opens in your browser)"),
         ["CliCommandMenu"] = ("コマンドライン設定…", "Command Line Setup…"),
         // 上の欄

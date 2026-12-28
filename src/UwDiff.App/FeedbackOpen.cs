@@ -1,4 +1,4 @@
-// 「改善」を押したとき（主の窓・ヘルプのメニュー・について の窓）。共通の部品は Feedback.cs・FeedbackWindow.cs。
+// 「改善提案」を押したとき（主の窓・ヘルプのメニュー・について の窓）。共通の部品は Feedback.cs・FeedbackWindow.cs。
 using System;
 using Avalonia.Controls;
 

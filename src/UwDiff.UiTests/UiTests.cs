@@ -320,6 +320,7 @@ public class UiTests
         Assert.Equal("Compare old and new and open the result in a new tab", ToolTip.GetTip(w._compare));
         // メニュー: ファイル・ヘルプ（mac 以外は設定・終了・について も入る）
         var menu = NativeMenu.GetMenu(w)!;
+        Dispatcher.UIThread.RunJobs();
         Assert.Equal(new[] { "File", "Help" }, menu.Items.OfType<NativeMenuItem>().Select(i => i.Header).ToArray());
         var file = menu.Items.OfType<NativeMenuItem>().First().Menu!.Items.OfType<NativeMenuItem>().Select(i => i.Header).ToList();
         Assert.Contains("Command Line…", file);
@@ -329,7 +330,8 @@ public class UiTests
         Shot(w, "lang_en");
         Loc.Set(true);
         await WaitUntil(() => (string?)w._compare.Content == "比べる", "日本語に戻らない");
-        Assert.Equal("ファイル", NativeMenu.GetMenu(w)!.Items.OfType<NativeMenuItem>().First().Header);
+        Dispatcher.UIThread.RunJobs();   // mac は上の段を入れ直す（見出しを描き直させるため）
+        Assert.Equal(new[] { "ファイル", "ヘルプ" }, menu.Items.OfType<NativeMenuItem>().Select(i => i.Header).ToArray());
         w.Close();
     }
 
@@ -339,14 +341,14 @@ public class UiTests
         Loc.Set(true);
         // アプリのメニュー（mac の UwDiff メニュー）は起動のときに入っている
         var app = NativeMenu.GetMenu(Avalonia.Application.Current!)!;
-        Assert.Equal(new[] { "UwDiff について", "設定…" }, app.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).Select(i => i.Header).ToArray());
+        Assert.Equal(new[] { "UwDiff について", "設定…", "UwDiff を隠す", "ほかを隠す", "すべてを表示", "UwDiff を終了" }, app.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).Select(i => i.Header).ToArray());
         var w = Open();
         // 上の欄の切り替え
         Assert.Equal(0, w._lang.SelectedIndex);
         w._lang.SelectedIndex = 1;
         Dispatcher.UIThread.RunJobs();
         Assert.False(Loc.Ja);
-        Assert.Equal(new[] { "About UwDiff", "Settings…" }, app.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).Select(i => i.Header).ToArray());
+        Assert.Equal(new[] { "About UwDiff", "Settings…", "Hide UwDiff", "Hide Others", "Show All", "Quit UwDiff" }, app.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).Select(i => i.Header).ToArray());
         Assert.Equal("Compare", w._compare.Content);
         // について: 版とビルド番号
         var about = AboutWindow.Make();
@@ -360,6 +362,9 @@ public class UiTests
         Dispatcher.UIThread.RunJobs();
         Assert.True(Loc.Ja);
         Assert.Equal("UwDiff について", app.Items.OfType<NativeMenuItem>().First().Header);
+        Assert.Equal("UwDiff を終了", app.Items.OfType<NativeMenuItem>().Last().Header);
+        // Avalonia の英語の既定の項目（Services・Hide・Quit など）は出さない
+        Assert.True(App.Program.MacOptions.DisableDefaultApplicationMenuItems);
         w.Close();
     }
 

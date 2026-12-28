@@ -18,15 +18,19 @@ internal static class Program
         Loc.Load();
         // Linux で画面の表示先が無い（ssh・コンテナなど）・画面用のライブラリが無いときは、落ちずに案内を出す。CLI の uvd なら使える
         if (StartCheck.Run("UwDiff", "uvd") is { } failed) return failed;
-        // 処理されなかった例外を設定の置き場所の logs/crash.log に残す（「改善」ボタンで、伏せた要約を投稿ページに渡せる）
+        // 処理されなかった例外を設定の置き場所の logs/crash.log に残す（「改善提案」ボタンで、伏せた要約を投稿ページに渡せる）
         CrashLog.Install(System.IO.Path.Combine(Loc.SettingsFolder, "logs"), "UwDiff", Uvd.Cli.Program.Version);
         return StartCheck.Guard("UwDiff", "uvd", () => CrashLog.Run(() => BuildAvaloniaApp().StartWithClassicDesktopLifetime(args)));
     }
+
+    /// <summary>mac: アプリ名のメニューに Avalonia の英語の既定の項目を出さない（隠す・終了などは App が画面の言語で置く）。</summary>
+    internal static readonly MacOSPlatformOptions MacOptions = new() { DisableDefaultApplicationMenuItems = true };
 
     public static AppBuilder BuildAvaloniaApp()
     {
         AppBuilder b = AppBuilder.Configure<App>()
             .UsePlatformDetect()
+            .With(MacOptions)
             .WithInterFont()
             .LogToTrace();
         // Linux: 既定のフォントを、同梱の Inter にする（フォントが 1 つも無い・fontconfig が既定を返さない環境でも起動できるように。

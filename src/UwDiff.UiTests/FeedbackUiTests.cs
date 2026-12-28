@@ -1,4 +1,4 @@
-// 「改善」ボタン（主の窓の上の欄・ヘルプのメニュー・について の窓）と、クラッシュの記録の窓の試験。共通の部品の試験は FeedbackTests.cs。
+// 「改善提案」ボタン（主の窓の上の欄・ヘルプのメニュー・について の窓）と、クラッシュの記録の窓の試験。共通の部品の試験は FeedbackTests.cs。
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -26,7 +26,7 @@ public class FeedbackUiTests
         w.Show();
         try
         {
-            Assert.Equal("改善", w._feedback.Content);
+            Assert.Equal("改善提案", w._feedback.Content);
             Assert.Equal("要望・不具合・その他を投稿ページに書きます（ブラウザで開きます）", ToolTip.GetTip(w._feedback));
             Assert.Contains(w._feedback, w.GetVisualDescendants().OfType<Button>());
             w._feedback.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -37,12 +37,12 @@ public class FeedbackUiTests
 
             var help = NativeMenu.GetMenu(w)!.Items.OfType<NativeMenuItem>().Last().Menu!;
             var heads = Heads(help);
-            Assert.Equal(["使い方", "最新情報", "お問い合わせ", "改善", "—"], heads.Take(5).ToArray());
+            Assert.Equal(["使い方", "最新情報", "お問い合わせ", "改善提案", "—"], heads.Take(5).ToArray());
 
             var about = AboutWindow.Make();
             about.Show();
             var ab = about.GetVisualDescendants().OfType<Button>().Single(x => x.Name == "AboutFeedback");
-            Assert.Equal("改善", ab.Content);
+            Assert.Equal("改善提案", ab.Content);
             opened.Clear();
             ab.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.StartsWith(Feedback.PageJa + "#app=UwDiff&", Assert.Single(opened));
@@ -81,7 +81,7 @@ public class FeedbackUiTests
                 Assert.Equal(url.CrashIncluded, w.CrashText.Text);
                 Assert.True(w.CrashText.IsReadOnly);
                 Assert.True(w.SendCrash.IsChecked);
-                Assert.Equal(ja ? "改善の投稿" : "Send feedback", w.Title);
+                Assert.Equal(ja ? "改善提案の投稿" : "Send feedback", w.Title);
                 Assert.Equal(ja ? "クラッシュの記録も送る" : "Also send the crash record", w.SendCrash.Content);
                 Assert.Equal(ja ? "記録をコピー" : "Copy record", w.CopyButton.Content);
                 Assert.Equal(ja ? "ページを開く" : "Open page", w.OpenButton.Content);

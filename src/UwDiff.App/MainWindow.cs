@@ -24,7 +24,7 @@ public sealed class MainWindow : Window
     internal readonly TextBox _key = new() { Width = 300 };
     internal readonly CheckBox _b = new(), _w = new(), _i = new(), _unordered = new();
     internal readonly Button _compare = new() { Classes = { "accent" }, Padding = new Thickness(18, 5) };
-    /// <summary>「改善」: 要望・不具合・その他を書く投稿ページをブラウザで開く（上の欄の右の端）。</summary>
+    /// <summary>「改善提案」: 要望・不具合・その他を書く投稿ページをブラウザで開く（上の欄の右の端）。</summary>
     internal readonly Button _feedback = new() { Name = "FeedbackButton" };
     internal readonly TabControl _tabs = new();
     internal readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 4) };
@@ -332,6 +332,8 @@ public sealed class MainWindow : Window
         if (_menuTexts.Count > 0)
         {
             foreach (var (item, key) in _menuTexts) item.Header = Loc.T(key);
+            // mac のメニューバーの見出し（ファイル・ヘルプ）は Header を替えただけでは描き直されないので、上の段を入れ直す
+            MacAppMenu.RefreshMenuBar(NativeMenu.GetMenu(this));
             return;
         }
         bool mac = OperatingSystem.IsMacOS();

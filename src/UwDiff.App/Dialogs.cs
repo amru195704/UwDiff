@@ -133,7 +133,7 @@ public static class AboutWindow
         },
     };
 
-    /// <summary>「改善」（お問い合わせのすぐ下）。</summary>
+    /// <summary>「改善提案」（お問い合わせのすぐ下）。</summary>
     private static Button FeedbackButton()
     {
         var b = new Button { Name = "AboutFeedback", Content = Loc.T("HelpFeedback"), Margin = new Thickness(0, 2) };

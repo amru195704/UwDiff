@@ -11,10 +11,19 @@ internal static class FeedbackOpen
 
     /// <summary>投稿ページを開く（まだ渡していないクラッシュの記録があれば、先に小さな窓で渡す文を見せる）。</summary>
     public static void Run(Window? owner)
+        => _ = FeedbackFlow.RunAsync(owner, Values(), OpenForTest ?? Links.Open);
+
+    /// <summary>「について」の窓に出す端末番号の 1 行（「改善提案」で渡す番号と同じ）。</summary>
+    public static string DeviceLine()
+    {
+        var v = Values();
+        return Feedback.DeviceLine(v.SettingsFolder, v.App, v.Ja);
+    }
+
+    private static FeedbackContext Values()
     {
         string? build = Uvd.Cli.Program.BuildNumber;
-        var ctx = new FeedbackContext("UwDiff", Uvd.Cli.Program.Version, string.IsNullOrEmpty(build) || build == "?" ? null : build,
-                                      Loc.SettingsFolder, CrashLog.FilePath, Loc.Ja);
-        _ = FeedbackFlow.RunAsync(owner, ctx, OpenForTest ?? Links.Open);
+        return new FeedbackContext("UwDiff", Uvd.Cli.Program.Version, string.IsNullOrEmpty(build) || build == "?" ? null : build,
+                                   Loc.SettingsFolder, CrashLog.FilePath, Loc.Ja);
     }
 }

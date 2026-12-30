@@ -121,6 +121,8 @@ public static class AboutWindow
             {
                 new TextBlock { Text = "UwDiff", FontSize = 26, FontWeight = FontWeight.Bold },
                 new TextBlock { Text = $"Version {Uvd.Cli.Program.Version}  (build {Uvd.Cli.Program.BuildNumber})" },
+                // 選んで写せる。Tab では止まらず、右クリックのメニューも出さない（見た目と操作は前のまま）
+                new SelectableTextBlock { Name = "AboutDevice", IsTabStop = false, ContextFlyout = null, Background = Avalonia.Media.Brushes.Transparent, Text = FeedbackOpen.DeviceLine() },
                 new TextBlock { Text = Loc.T("AboutText"), TextWrapping = TextWrapping.Wrap },
                 new TextBlock { Text = "© 2026 amru195704 (Y4U)", Margin = new Thickness(0, 10, 0, 0) },
                 Link(Loc.T("AboutNews"), Links.News),

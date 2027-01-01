@@ -78,9 +78,11 @@ public sealed class LineIndex
     private readonly long[] _starts;      // _starts[k] = (k × Every) 行目（0 始まり）の先頭の位置
     public long Lines { get; }
     public long StartOffset { get; }
+    private readonly bool _crOnly;        // 改行が CR だけのファイル（CR を LF に読み替えて切る。位置は変わらない）
 
-    private LineIndex(string path, long[] starts, long lines, long startOffset)
+    private LineIndex(string path, long[] starts, long lines, long startOffset, bool? crOnly = null)
     {
+        _crOnly = crOnly ?? CrLines.IsCrOnly(path);
         _path = path;
         _starts = starts;
         Lines = lines;
@@ -88,11 +90,15 @@ public sealed class LineIndex
     }
 
     /// <summary>ファイルを 1 回読んで索引を作る（startOffset は BOM の後ろ）。</summary>
-    public static LineIndex Build(string path, long startOffset, Action<long, long>? progress = null, CancellationToken ct = default)
+    /// <param name="crOnly">改行が CR だけか（null ならファイルの先頭から判定）。</param>
+    public static LineIndex Build(string path, long startOffset, Action<long, long>? progress = null, CancellationToken ct = default,
+        bool? crOnly = null)
     {
+        bool cr = crOnly ?? CrLines.IsCrOnly(path);
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1, FileOptions.SequentialScan);
         long len = fs.Length;
         fs.Position = startOffset;
+        using Stream src = cr ? new CrToLfStream(fs) : fs;
         var starts = new List<long> { startOffset };
         byte[] buf = GC.AllocateUninitializedArray<byte>(4 << 20);
         long pos = startOffset, line = 0;
@@ -100,7 +106,7 @@ public sealed class LineIndex
         while (true)
         {
             ct.ThrowIfCancellationRequested();
-            int n = fs.Read(buf, 0, buf.Length);
+            int n = src.Read(buf, 0, buf.Length);
             if (n == 0) break;
             ReadOnlySpan<byte> s = buf.AsSpan(0, n);
             int i = 0;
@@ -120,9 +126,9 @@ public sealed class LineIndex
             }
         }
         // 改行で終わらない最後の行も 1 行
-        if (pos > startOffset && (line == 0 || LastByte(path) != (byte)'\n')) line++;
+        if (pos > startOffset && (line == 0 || LastByte(path) is var last && last != (byte)'\n' && !(cr && last == (byte)'\r'))) line++;
         if (starts.Count > 1 && starts[^1] >= pos && line % Every == 0) starts.RemoveAt(starts.Count - 1);
-        return new LineIndex(path, starts.ToArray(), line, startOffset);
+        return new LineIndex(path, starts.ToArray(), line, startOffset, cr);
     }
 
     /// <summary>比べたときの記録から作る（starts はストリームの中の位置なので、startOffset＝BOM の長さを足す）。</summary>
@@ -178,10 +184,11 @@ public sealed class LineIndex
         int skip = (int)(zero % Every);
         using var fs = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1 << 16);
         fs.Position = _starts[block];
+        using Stream src = _crOnly ? new BufferedStream(new CrToLfStream(fs), 1 << 16) : fs;
         var cur = new List<byte>(256);
         int b;
         int seen = 0;
-        while (result.Count < count && (b = fs.ReadByte()) >= 0)
+        while (result.Count < count && (b = src.ReadByte()) >= 0)
         {
             if (b == '\n')
             {

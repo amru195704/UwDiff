@@ -224,8 +224,8 @@ public sealed class KeyedDiffEngine
         long bytesO = fo.File.Length, bytesN = fn.File.Length;
         // 2 本を同時に読むときは歩調を合わせる（先に進みすぎた側は塊 2 つ分の差まで待つ）
         Pacer? pacer = _o.ReadConcurrently ? new Pacer(bytesO, bytesN, 2L * payload) : null;
-        fo.Reader = new FileReader(fo.File.Open, new BlockPool(_o.BlocksPerFile, Reserve + payload), Reserve, payload, fo.TranscodeFrom, fo.File.BomLength, pacer, 0);
-        fn.Reader = new FileReader(fn.File.Open, new BlockPool(_o.BlocksPerFile, Reserve + payload), Reserve, payload, fn.TranscodeFrom, fn.File.BomLength, pacer, 1);
+        fo.Reader = new FileReader(fo.File.Open, new BlockPool(_o.BlocksPerFile, Reserve + payload), Reserve, payload, fo.TranscodeFrom, fo.File.BomLength, pacer, 0, fo.File.CrOnly);
+        fn.Reader = new FileReader(fn.File.Open, new BlockPool(_o.BlocksPerFile, Reserve + payload), Reserve, payload, fn.TranscodeFrom, fn.File.BomLength, pacer, 1, fn.File.CrOnly);
 
         var match = Stopwatch.StartNew();
         long peakBytes = 0, peakRows = 0, peakManaged = 0;

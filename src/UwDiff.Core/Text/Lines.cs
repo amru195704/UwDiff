@@ -177,6 +177,8 @@ internal sealed class LineProducer
     /// <summary>LineIndex.Every 行ごとの、行の先頭の位置（読んだストリームの中の位置）。記録するときだけ。</summary>
     public List<long>? LineStarts;
     public long Lines;
+    /// <summary>改行コードが相手と違う（改行のある行を、同じ中身でも別の行として扱う）。</summary>
+    public bool OtherNewLine;
     private long _chunkBase;   // いまの塊の Data[0] のストリームの中の位置
 
     /// <param name="startLine">ストリームの先頭が何行目（0 始まり）か。先頭の同じ部分を飛ばしたときはその行数</param>
@@ -220,7 +222,7 @@ internal sealed class LineProducer
                 {
                     int k = all[pos..].IndexOf((byte)'\n');
                     if (k < 0) break;
-                    AddLine(c, pos, k, ref tmp);
+                    AddLine(c, pos, k, ref tmp, OtherNewLine ? OtherNewLineSalt : 0);
                     pos += k + 1;
                 }
                 if (eof && pos < end)
@@ -247,6 +249,7 @@ internal sealed class LineProducer
     }
 
     private const ulong UnterminatedSalt = 0x5A17_0F_E0F0_0001UL;
+    private const ulong OtherNewLineSalt = 0x5A17_0F_E0F0_0002UL;
 
     private void AddLine(LineChunk c, int start, int len, ref byte[] tmp, ulong seed = 0)
     {

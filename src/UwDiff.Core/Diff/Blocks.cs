@@ -115,13 +115,16 @@ internal sealed class FileReader
     public long BytesRead;
     private readonly Pacer? _pacer;
     private readonly int _side;
+    private readonly bool _crOnly;
 
+    /// <param name="crOnly">改行が CR だけのファイル（CR を LF に読み替えて渡す）。</param>
     /// <param name="bomLength">BOM の長さ。UTF-8 に直すときは読む側で飛ばす（バイト列のまま読むときは行に切る側で飛ばす）。</param>
-    public FileReader(Func<Stream> open, BlockPool pool, int reserve, int payload, Encoding? transcodeFrom, int bomLength, Pacer? pacer = null, int side = 0)
+    public FileReader(Func<Stream> open, BlockPool pool, int reserve, int payload, Encoding? transcodeFrom, int bomLength, Pacer? pacer = null, int side = 0, bool crOnly = false)
     {
         _skip = transcodeFrom != null ? bomLength : 0;
         _pacer = pacer;
         _side = side;
+        _crOnly = crOnly;
         _open = open;
         _pool = pool;
         _reserve = reserve;
@@ -133,7 +136,7 @@ internal sealed class FileReader
     {
         try
         {
-            using Stream fs = _open();
+            using Stream fs = _crOnly && _transcodeFrom == null ? new CrToLfStream(_open()) : _open();
             if (_skip > 0) RowReader.Skip(fs, _skip);
             if (_transcodeFrom == null) ReadRaw(fs, output, ct);
             else ReadTranscoded(fs, output, ct);
@@ -170,6 +173,7 @@ internal sealed class FileReader
         char[] chars = GC.AllocateUninitializedArray<char>(rawSize + 16);
         Decoder dec = _transcodeFrom!.GetDecoder();
         Encoder enc = new UTF8Encoding(false).GetEncoder();
+        bool heldCr = false;   // 前の塊の終わりの CR（次が LF かどうか、まだ分からない）
         while (true)
         {
             _pacer?.WaitTurn(_side, ct);
@@ -177,7 +181,16 @@ internal sealed class FileReader
             Interlocked.Add(ref BytesRead, n);
             _pacer?.Advance(_side, n);
             bool last = n < rawSize;
-            int nc = dec.GetChars(raw, 0, n, chars, 0, last);
+            int at = heldCr ? 1 : 0;
+            if (heldCr) chars[0] = '\r';
+            int nc = at + dec.GetChars(raw, 0, n, chars, at, last);
+            if (_crOnly)
+            {
+                heldCr = !last && nc > 0 && chars[nc - 1] == '\r';
+                if (heldCr) nc--;
+                for (int i = 0; i < nc; i++)
+                    if (chars[i] == '\r' && (i + 1 >= nc || chars[i + 1] != '\n')) chars[i] = '\n';
+            }
             Block b = _pool.Rent(ct);
             int nb = enc.GetBytes(chars, 0, nc, b.Data, _reserve, last);
             b.Start = _reserve;

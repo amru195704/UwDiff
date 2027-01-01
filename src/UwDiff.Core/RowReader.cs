@@ -14,12 +14,22 @@ public sealed class RowReader
     private byte[] _buf = new byte[1 << 20];
     private int _start, _end;
     private bool _eof;
+    private byte[]? _raw;      // 改行が CR だけのとき: 読み替える前のバイト（位置は _buf と同じ）
+    private bool _heldCr;      // _end の所に、次が LF かどうかまだ分からない CR がある
+    private int _rowStart, _rowLength, _newLineLength;
 
-    public RowReader(Stream s, bool quotes)
+    /// <param name="crOnly">改行が CR だけ（<see cref="CsvFile.CrOnly"/>）。行に切るときは CR を LF とみなす（返す行・改行もそうなる）。</param>
+    public RowReader(Stream s, bool quotes, bool crOnly = false)
     {
         _s = s;
         _quotes = quotes;
+        if (crOnly) _raw = new byte[_buf.Length];
     }
+
+    /// <summary>いまの行の、ファイルにあるままのバイト（<see cref="Next"/> の行と同じ長さ。改行が CR だけのときに、中の CR を保って写すため）。</summary>
+    public ReadOnlySpan<byte> RawRow => (_raw ?? _buf).AsSpan(_rowStart, _rowLength);
+    /// <summary>いまの行の改行の、ファイルにあるままのバイト。</summary>
+    public ReadOnlySpan<byte> RawNewLine => (_raw ?? _buf).AsSpan(_rowStart + _rowLength, _newLineLength);
 
     /// <summary>
     /// ファイルを開き、BOM を飛ばし、UTF-8・CP932・EUC-JP ならそのまま、UTF-16 なら UTF-8 に直して読むストリームを返す。
@@ -55,6 +65,7 @@ public sealed class RowReader
                 bool cr = len > 0 && _buf[nl - 1] == (byte)'\r';
                 row = _buf.AsSpan(_start, cr ? len - 1 : len);
                 newline = _buf.AsSpan(cr ? nl - 1 : nl, cr ? 2 : 1);
+                (_rowStart, _rowLength, _newLineLength) = (_start, row.Length, newline.Length);
                 _start = nl + 1;
                 return true;
             }
@@ -68,6 +79,7 @@ public sealed class RowReader
                 }
                 row = _buf.AsSpan(_start, _end - _start);
                 newline = default;
+                (_rowStart, _rowLength, _newLineLength) = (_start, row.Length, 0);
                 _start = _end;
                 return true;
             }
@@ -77,6 +89,7 @@ public sealed class RowReader
 
     private void Fill()
     {
+        if (_raw != null) { FillCr(); return; }
         if (_start > 0)
         {
             Buffer.BlockCopy(_buf, _start, _buf, 0, _end - _start);
@@ -91,5 +104,33 @@ public sealed class RowReader
         int n = _s.Read(_buf, _end, _buf.Length - _end);
         if (n == 0) _eof = true;
         _end += n;
+    }
+
+    private void FillCr()
+    {
+        int have = _end + (_heldCr ? 1 : 0);
+        if (_start > 0)
+        {
+            Buffer.BlockCopy(_raw!, _start, _raw!, 0, have - _start);
+            Buffer.BlockCopy(_buf, _start, _buf, 0, _end - _start);
+            _end -= _start;
+            have -= _start;
+            _start = 0;
+        }
+        if (have == _buf.Length)
+        {
+            if (_buf.Length >= MaxRow) throw new InvalidDataException($"1 行が {MaxRow >> 20}MB を超えています。引用符の閉じ忘れなら -quote off を試してください");
+            Array.Resize(ref _buf, _buf.Length * 2);
+            Array.Resize(ref _raw, _buf.Length);
+        }
+        int n = _s.Read(_raw!, have, _raw!.Length - have);
+        if (n == 0) _eof = true;
+        have += n;
+        // 読めた分の終わりが CR なら、次が LF かどうか分かるまで待つ
+        _heldCr = !_eof && have > _end && _raw[have - 1] == (byte)'\r';
+        int end = _heldCr ? have - 1 : have;
+        _raw.AsSpan(_end, end - _end).CopyTo(_buf.AsSpan(_end));
+        CrLines.Replace(_buf.AsSpan(_end, end - _end));
+        _end = end;
     }
 }

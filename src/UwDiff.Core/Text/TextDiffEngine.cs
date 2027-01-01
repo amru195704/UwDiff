@@ -13,6 +13,8 @@ public sealed class TextSource
     public required Func<Stream> Open { get; init; }
     /// <summary>文字コード（null なら先頭から判定）。</summary>
     public FileEncoding? Encoding { get; init; }
+    /// <summary>改行が CR だけか（null なら先頭から判定）。ファイルの途中だけを渡すときは、呼び手が決める。</summary>
+    public bool? CrOnly { get; init; }
     /// <summary>大きさの見積もり（進み具合の表示用。分からなければ 0）。</summary>
     public long Length { get; init; }
     /// <summary>更新日時（unified diff の見出し用）。</summary>
@@ -106,8 +108,8 @@ public sealed class TextDiffEngine
 
     public TextDiffEngine(TextDiffOptions o) => _o = o;
 
-    /// <summary>ストリームの先頭を読んで文字コードを決め、比べるためのストリーム（BOM を除き、必要なら UTF-8 に直したもの）を返す。</summary>
-    internal static (Stream Stream, FileEncoding Encoding) OpenWork(TextSource src, Func<FileEncoding, bool> transcode)
+    /// <summary>ストリームの先頭を読んで文字コードを決め、比べるためのストリーム（BOM を除き、必要なら UTF-8 に直し、改行が CR だけなら LF に読み替えたもの）を返す。</summary>
+    internal static (Stream Stream, bool CrOnly) OpenWork(TextSource src, Func<FileEncoding, bool> transcode)
     {
         Stream s = src.Open();
         byte[] head = new byte[1 << 20];
@@ -124,7 +126,8 @@ public sealed class TextDiffEngine
             bom = TextEncodings.Bom(enc, 1) is { Length: > 0 } b && head.AsSpan(0, n).StartsWith(b) ? b.Length : 0;
         Stream work = new PrefixStream(head, bom, n, s);
         if (transcode(enc)) work = System.Text.Encoding.CreateTranscodingStream(work, TextEncodings.Get(enc), new UTF8Encoding(false), leaveOpen: false);
-        return (work, enc);
+        bool cr = src.CrOnly ?? CrLines.IsCrOnly(head.AsSpan(0, n), enc);
+        return (cr ? new CrToLfStream(work) : work, cr);
     }
 
     public TextDiffResult Run(TextSource oldSrc, TextSource newSrc, ITextDiffSink sink)
@@ -140,15 +143,17 @@ public sealed class TextDiffEngine
         bool Trans(FileEncoding e) => !same && e != FileEncoding.Utf8;
         // CP932 のバイト列のまま比べるときは、大文字・小文字をそろえる所で 2 バイト目を変えない
         LineCompare cmp = _o.Compare.For(same && eo == FileEncoding.Cp932, same ? TextEncodings.Get(eo) : null);
-        var (so, _) = OpenWork(new TextSource { Name = oldSrc.Name, Open = oldSrc.Open, Encoding = eo }, Trans);
-        var (sn, _) = OpenWork(new TextSource { Name = newSrc.Name, Open = newSrc.Open, Encoding = en }, Trans);
+        var (so, crOld) = OpenWork(new TextSource { Name = oldSrc.Name, Open = oldSrc.Open, Encoding = eo, CrOnly = oldSrc.CrOnly }, Trans);
+        var (sn, crNew) = OpenWork(new TextSource { Name = newSrc.Name, Open = newSrc.Open, Encoding = en, CrOnly = newSrc.CrOnly }, Trans);
+        // 改行コードの違いも比べるとき、片方だけが CR なら、改行のある行はどれも違う（先頭の同じ部分も無い）
+        bool eolDiffers = !cmp.IgnoreEol && crOld != crNew;
 
         using var cts = new CancellationTokenSource();
         long total = oldSrc.Length + newSrc.Length;
         // 先頭から同じ部分は、行に切らずに飛ばす（行番号・行の位置の索引は飛ばした分から続ける）
         long skipLines = 0, skipBytes = 0;
         List<long>? startsA = _o.RecordLineIndex ? new List<long>() : null, startsB = startsA == null ? null : new List<long>();
-        if (_o.SkipCommonPrefix)
+        if (_o.SkipCommonPrefix && !eolDiffers)
         {
             try
             {
@@ -172,8 +177,8 @@ public sealed class TextDiffEngine
         res.SkippedBytes = skipBytes;
         var qa = new BlockingCollection<LineChunk>(3);
         var qb = new BlockingCollection<LineChunk>(3);
-        var pa = new LineProducer(so, cmp, _o.ChunkBytes, skipLines, skipBytes) { LineStarts = startsA };
-        var pb = new LineProducer(sn, cmp, _o.ChunkBytes, skipLines, skipBytes) { LineStarts = startsB };
+        var pa = new LineProducer(so, cmp, _o.ChunkBytes, skipLines, skipBytes) { LineStarts = startsA, OtherNewLine = eolDiffers && crOld };
+        var pb = new LineProducer(sn, cmp, _o.ChunkBytes, skipLines, skipBytes) { LineStarts = startsB, OtherNewLine = eolDiffers && crNew };
         res.OldRaw = !Trans(eo);
         res.NewRaw = !Trans(en);
         Exception? failure = null;

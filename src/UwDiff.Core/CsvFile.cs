@@ -19,7 +19,9 @@ public sealed class CsvFile
     public byte Delimiter { get; private set; }
     public bool Quotes { get; private set; }
     public string[] Header { get; private set; } = Array.Empty<string>();
-    /// <summary>見出しの行の改行（\r\n か \n）。足す行の改行に使う。</summary>
+    /// <summary>改行が CR だけのファイルか。行に切るときは、CR を LF とみなす。</summary>
+    public bool CrOnly { get; private set; }
+    /// <summary>見出しの行の改行（\r\n か \n。CR だけのファイルなら \r）。足す行の改行に使う。</summary>
     public byte[] NewLine { get; private set; } = "\n"u8.ToArray();
     public long Length { get; private set; }
 
@@ -55,9 +57,15 @@ public sealed class CsvFile
             bom = TextEncodings.Bom(f.Encoding, 1) is { Length: > 0 } b && head.AsSpan(0, n).StartsWith(b) ? b.Length : 0;
         f.BomLength = bom;
         f.Quotes = quotes;
+        f.CrOnly = CrLines.IsCrOnly(head.AsSpan(0, n), f.Encoding);
 
         // 行に切るときと同じバイト列（UTF-16 なら UTF-8 に直したもの）で見出しを読む
         byte[] work = WorkBytes(head.AsSpan(bom, n - bom), f.Encoding);
+        if (f.CrOnly)
+        {
+            CrLines.Replace(work);
+            f.NewLine = "\r"u8.ToArray();
+        }
         int end = CsvBytes.FindRowEnd(work, 0, quotes);
         if (end < 0) end = work.Length;
         ReadOnlySpan<byte> row = work.AsSpan(0, end);

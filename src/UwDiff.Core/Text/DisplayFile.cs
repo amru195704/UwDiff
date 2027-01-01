@@ -42,16 +42,19 @@ public sealed class DisplayFile
             n = fs.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
         FileEncoding det = TextEncodings.Detect(head.AsSpan(0, n), n < head.Length, out int bom);
         FileEncoding enc = encoding ?? det;
+        bool? crOnly = null;
         if (encoding != null && encoding != det)
             bom = TextEncodings.Bom(enc, 1) is { Length: > 0 } b && head.AsSpan(0, n).StartsWith(b) ? b.Length : 0;
         if (!TextEncodings.IsAsciiCompatible(enc))
         {
-            // UTF-16 は UTF-8 に直す（行の位置を \n で探せるように）
+            // UTF-16 は UTF-8 に直す（行の位置を \n で探せるように。改行が CR だけなら LF にして書く）
+            crOnly = CrLines.IsCrOnly(head.AsSpan(0, n), enc);
             string utf8 = System.IO.Path.Combine(tempDir, $"view-{Guid.NewGuid():N}.txt");
             using (var src = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             {
                 src.Position = bom;
-                using Stream conv = System.Text.Encoding.CreateTranscodingStream(src, TextEncodings.Get(enc), new UTF8Encoding(false), leaveOpen: false);
+                Stream utf = System.Text.Encoding.CreateTranscodingStream(src, TextEncodings.Get(enc), new UTF8Encoding(false), leaveOpen: false);
+                using Stream conv = crOnly == true ? new CrToLfStream(utf) : utf;
                 using var dst = new FileStream(utf8, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 20);
                 conv.CopyTo(dst, 1 << 20);
             }
@@ -60,13 +63,14 @@ public sealed class DisplayFile
             temp = true;
             enc = FileEncoding.Utf8;
             bom = 0;
+            crOnly = false;
         }
         return new DisplayFile
         {
             Path = file,
             Offset = bom,
             Encoding = enc,
-            Index = LineIndex.Build(file, bom, progress, ct),
+            Index = LineIndex.Build(file, bom, progress, ct, crOnly),
             Temporary = temp,
         };
     }
